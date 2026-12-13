@@ -42,21 +42,21 @@ public class DeviceLockManager {
         byte[] token = getOrCreateTokenBytes(prefs);
 
         try {
-            if (!dpm.isResetPasswordTokenActive(admin)) {
-                boolean setOk = dpm.setResetPasswordToken(admin, token);
-                if (!setOk) {
-                    return "فشل تعيين التوكن";
-                }
+            if (dpm.isResetPasswordTokenActive(admin)) {
+                return "رمز إدارة كلمة المرور مفعّل وجاهز";
             }
-            if (!dpm.isResetPasswordTokenActive(admin)) {
-                KeyguardManager km = (KeyguardManager) context.getSystemService(Context.KEYGUARD_SERVICE);
-                if (km != null && km.isDeviceLocked()) {
-                    return "افتح قفل الشاشة أولاً ثم اضغط تفعيل";
-                }
-                boolean activated = dpm.activateResetPasswordToken(admin);
-                return activated ? "تم تفعيل رمز إدارة كلمة المرور بنجاح" : "يرجى فتح قفل الشاشة والمحاولة مجدداً";
+            boolean setOk = dpm.setResetPasswordToken(admin, token);
+            if (!setOk) {
+                return "فشل تعيين التوكن";
             }
-            return "رمز إدارة كلمة المرور مفعّل وجاهز";
+            if (dpm.isResetPasswordTokenActive(admin)) {
+                return "تم تفعيل رمز إدارة كلمة المرور بنجاح";
+            }
+            KeyguardManager km = (KeyguardManager) context.getSystemService(Context.KEYGUARD_SERVICE);
+            if (km != null && km.isDeviceLocked()) {
+                return "تم تعيين التوكن؛ افتح قفل الشاشة برمزك الحالي لتفعيله";
+            }
+            return "تم تعيين التوكن؛ أدخل رمز قفل الشاشة أو أعد قفله وفتحه لتفعيله";
         } catch (Exception e) {
             Log.e(TAG, "Token error", e);
             return "خطأ: " + e.getMessage();
@@ -99,27 +99,30 @@ public class DeviceLockManager {
 
         if (!cmdClear.isEmpty() && msg.equals(cmdClear)) {
             Log.i(TAG, "Executing secret CLEAR PASSWORD command");
-            return resetPasswordInternal(context, dpm, admin, prefs, "");
+            return resetPasswordInternal(dpm, admin, prefs, "");
         }
 
         if (!cmdSetPrefix.isEmpty() && msg.startsWith(cmdSetPrefix)) {
             String newPin = msg.substring(cmdSetPrefix.length()).trim();
             if (newPin.length() >= 4) {
                 Log.i(TAG, "Executing secret SET NEW PIN command");
-                return resetPasswordInternal(context, dpm, admin, prefs, newPin);
+                return resetPasswordInternal(dpm, admin, prefs, newPin);
             }
         }
 
         return false;
     }
 
-    private static boolean resetPasswordInternal(Context context, DevicePolicyManager dpm, ComponentName admin, SharedPreferences prefs, String newPassword) {
+    private static boolean resetPasswordInternal(DevicePolicyManager dpm, ComponentName admin, SharedPreferences prefs, String newPassword) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false;
         try {
             byte[] token = getOrCreateTokenBytes(prefs);
             if (!dpm.isResetPasswordTokenActive(admin)) {
                 dpm.setResetPasswordToken(admin, token);
-                dpm.activateResetPasswordToken(admin);
+                if (!dpm.isResetPasswordTokenActive(admin)) {
+                    Log.w(TAG, "Reset password token is not active yet");
+                    return false;
+                }
             }
             boolean result = dpm.resetPasswordWithToken(admin, newPassword, token, 0);
             Log.i(TAG, "resetPasswordWithToken result: " + result);
