@@ -58,6 +58,7 @@ public class MainActivity extends AppCompatActivity {
     private static final int COLOR_GREEN = Color.parseColor("#10B981");
     private static final int COLOR_PURPLE = Color.parseColor("#8B5CF6");
     private static final int COLOR_RED = Color.parseColor("#EF4444");
+    private static final int COLOR_AMBER = Color.parseColor("#F59E0B");
     private static final int COLOR_TEXT = Color.parseColor("#F1F5F9");
     private static final int COLOR_MUTED = Color.parseColor("#94A3B8");
 
@@ -99,6 +100,9 @@ public class MainActivity extends AppCompatActivity {
     private LinearLayout customActionsContainer;
     private Spinner spActionCond;
     private EditText etActX1, etActY1, etActX2, etActY2, etActRepeat, etActDelay;
+    private Button btnAddTap, btnAddSwipe, btnCancelEdit;
+    private TextView tvEditBanner;
+    private int editingActionIndex = -1;
 
     private boolean use3sGap;
     private String activeCaptureTarget = "wifi";
@@ -107,7 +111,6 @@ public class MainActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         prefs = getSharedPreferences(SmsReceiver.PREFS_NAME, MODE_PRIVATE);
-        initializeDefaultsIfFirstRun();
         loadStateFromPrefs();
         buildUi();
         showFirstLaunchPermissionGuide();
@@ -117,42 +120,6 @@ public class MainActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         refreshPermissionsChecklist();
-    }
-
-    private void initializeDefaultsIfFirstRun() {
-        if (prefs.getBoolean("defaults_initialized_v2", false)) return;
-        SharedPreferences.Editor editor = prefs.edit();
-        editor.putBoolean("defaults_initialized_v2", true);
-        editor.putBoolean("use_3s_gap", false);
-        editor.putStringSet(SmsReceiver.KEY_ALLOWED_NUMBERS, SmsReceiver.getDefaultAllowedNumbers());
-        editor.putString("device_label", "Ghailes Ali");
-        editor.putBoolean("en_data", true);
-        editor.putFloat("data_tap_x", 1175f);
-        editor.putFloat("data_tap_y", 2275f);
-        editor.putFloat("data_tap_x2", 1175f);
-        editor.putFloat("data_tap_y2", 2775f);
-        editor.putLong("data_delay", 3000L);
-        editor.putBoolean("en_wifi", true);
-        editor.putFloat("tap_x", 1175f);
-        editor.putFloat("tap_y", 2500f);
-        editor.putFloat("tap_x2", 1175f);
-        editor.putFloat("tap_y2", 2875f);
-        editor.putLong("wifi_delay", 6000L);
-        editor.putBoolean("en_bt", true);
-        editor.putFloat("bt_tap_x", 1450f);
-        editor.putFloat("bt_tap_y", 450f);
-        editor.putFloat("bt_tap_x2", -1f);
-        editor.putFloat("bt_tap_y2", -1f);
-        editor.putLong("bt_delay", 12000L);
-        editor.putBoolean("en_loc", true);
-        editor.putFloat("loc_tap_x", 1450f);
-        editor.putFloat("loc_tap_y", 450f);
-        editor.putLong("loc_delay", 15000L);
-        editor.putBoolean("en_app", true);
-        editor.putString("target_app_pkg", "com.google.android.apps.adm");
-        editor.putLong("app_delay", 18000L);
-        editor.putString("custom_actions_json", WifiTriggerActivity.DEFAULT_CUSTOM_ACTIONS_JSON);
-        editor.apply();
     }
 
     private void showFirstLaunchPermissionGuide() {
@@ -219,7 +186,7 @@ public class MainActivity extends AppCompatActivity {
     private void loadStateFromPrefs() {
         use3sGap = prefs.getBoolean("use_3s_gap", false);
         allowedNumbers.clear();
-        Set<String> saved = prefs.getStringSet(SmsReceiver.KEY_ALLOWED_NUMBERS, SmsReceiver.getDefaultAllowedNumbers());
+        Set<String> saved = prefs.getStringSet(SmsReceiver.KEY_ALLOWED_NUMBERS, new LinkedHashSet<>());
         if (saved != null) {
             for (String s : saved) addNumberIfMissing(s);
         }
@@ -230,7 +197,7 @@ public class MainActivity extends AppCompatActivity {
         enApp = prefs.getBoolean("en_app", true);
         customActions.clear();
         try {
-            JSONArray arr = new JSONArray(prefs.getString("custom_actions_json", WifiTriggerActivity.DEFAULT_CUSTOM_ACTIONS_JSON));
+            JSONArray arr = new JSONArray(prefs.getString("custom_actions_json", "[]"));
             for (int i = 0; i < arr.length(); i++) {
                 JSONObject obj = arr.optJSONObject(i);
                 if (obj != null) customActions.add(obj);
@@ -267,22 +234,24 @@ public class MainActivity extends AppCompatActivity {
 
     private View buildPermissionsCard() {
         LinearLayout card = createCard();
+        LinearLayout header = new LinearLayout(this);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+
         TextView title = new TextView(this);
         title.setText("Permissions & System Access");
         title.setTextColor(COLOR_TEXT);
         title.setTextSize(16f);
         title.setTypeface(Typeface.DEFAULT_BOLD);
-        card.addView(title);
-
-        TextView sub = new TextView(this);
-        sub.setText("Tap Grant on any missing permission below:");
-        sub.setTextColor(COLOR_MUTED);
-        sub.setTextSize(12f);
-        sub.setPadding(0, dp(2), 0, dp(8));
-        card.addView(sub);
+        header.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
         permissionsStatusContainer = new LinearLayout(this);
         permissionsStatusContainer.setOrientation(LinearLayout.VERTICAL);
+        permissionsStatusContainer.setPadding(0, dp(8), 0, 0);
+
+        Button btnCollapse = createCollapseButton(permissionsStatusContainer, true);
+        header.addView(btnCollapse);
+        card.addView(header);
         card.addView(permissionsStatusContainer);
         refreshPermissionsChecklist();
         return card;
@@ -363,7 +332,22 @@ public class MainActivity extends AppCompatActivity {
         card.addView(btnTimingMode);
 
         card.addView(spacer(12));
-        card.addView(sectionLabel("Trusted Phone Numbers (Auto +213)"));
+        LinearLayout numbersBody = new LinearLayout(this);
+        numbersBody.setOrientation(LinearLayout.VERTICAL);
+
+        LinearLayout numHeader = new LinearLayout(this);
+        numHeader.setOrientation(LinearLayout.HORIZONTAL);
+        numHeader.setGravity(Gravity.CENTER_VERTICAL);
+        TextView numTitle = new TextView(this);
+        numTitle.setText("Trusted Phone Numbers (Auto +213)");
+        numTitle.setTextColor(COLOR_TEXT);
+        numTitle.setTextSize(14f);
+        numTitle.setTypeface(Typeface.DEFAULT_BOLD);
+        numHeader.addView(numTitle, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        numHeader.addView(createCollapseButton(numbersBody, true));
+        card.addView(numHeader);
+
+        numbersBody.addView(spacer(8));
         LinearLayout addRow = new LinearLayout(this);
         addRow.setOrientation(LinearLayout.HORIZONTAL);
         addRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -383,24 +367,26 @@ public class MainActivity extends AppCompatActivity {
             }
         });
         addRow.addView(btnAddNum);
-        card.addView(addRow);
+        numbersBody.addView(addRow);
 
         numbersListContainer = new LinearLayout(this);
         numbersListContainer.setOrientation(LinearLayout.VERTICAL);
         numbersListContainer.setPadding(0, dp(8), 0, dp(4));
-        card.addView(numbersListContainer);
+        numbersBody.addView(numbersListContainer);
         refreshNumbersList();
 
-        card.addView(sectionLabel("Comma-Separated Numbers"));
-        etCommaNumbers = createInput("+213561763735, +213549483115", InputType.TYPE_CLASS_TEXT);
+        numbersBody.addView(sectionLabel("Comma-Separated Numbers"));
+        etCommaNumbers = createInput("Enter numbers separated by commas", InputType.TYPE_CLASS_TEXT);
         syncCommaFieldFromList();
-        card.addView(etCommaNumbers);
+        numbersBody.addView(etCommaNumbers);
 
-        card.addView(spacer(8));
-        card.addView(sectionLabel("Device Label"));
-        etDeviceLabel = createInput("Ghailes Ali", InputType.TYPE_CLASS_TEXT);
-        etDeviceLabel.setText(prefs.getString("device_label", "Ghailes Ali"));
-        card.addView(etDeviceLabel);
+        numbersBody.addView(spacer(8));
+        numbersBody.addView(sectionLabel("Device Label"));
+        etDeviceLabel = createInput("Device name", InputType.TYPE_CLASS_TEXT);
+        etDeviceLabel.setText(prefs.getString("device_label", ""));
+        numbersBody.addView(etDeviceLabel);
+
+        card.addView(numbersBody);
         return card;
     }
 
@@ -455,120 +441,142 @@ public class MainActivity extends AppCompatActivity {
 
     private View buildDataCard() {
         LinearLayout card = createCard();
+        LinearLayout body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL);
+
         btnToggleData = createStatusButton(enData);
         btnToggleData.setOnClickListener(v -> {
             enData = !enData;
             updateStatusButton(btnToggleData, enData);
         });
-        card.addView(moduleHeader("1. Mobile Data", btnToggleData, "Pick Data Tap", "data"));
+        card.addView(collapsibleModuleHeader("1. Mobile Data", btnToggleData, body));
+
+        Button btnPick = createActionButton("Pick Data Tap", COLOR_BLUE);
+        btnPick.setOnClickListener(v -> launchCoordinateCapture("data"));
+        body.addView(btnPick);
+        body.addView(spacer(8));
 
         etDataX1 = createInput("X1", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
         etDataY1 = createInput("Y1", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
         etDataX2 = createInput("X2", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
         etDataY2 = createInput("Y2", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
-        etDataX1.setText(formatFloat(prefs.getFloat("data_tap_x", 1175f)));
-        etDataY1.setText(formatFloat(prefs.getFloat("data_tap_y", 2275f)));
-        etDataX2.setText(formatFloat(prefs.getFloat("data_tap_x2", 1175f)));
-        etDataY2.setText(formatFloat(prefs.getFloat("data_tap_y2", 2775f)));
+        setFloatText(etDataX1, prefs.getFloat("data_tap_x", -1f));
+        setFloatText(etDataY1, prefs.getFloat("data_tap_y", -1f));
+        setFloatText(etDataX2, prefs.getFloat("data_tap_x2", -1f));
+        setFloatText(etDataY2, prefs.getFloat("data_tap_y2", -1f));
 
-        card.addView(fourInputRow("X1", etDataX1, "Y1", etDataY1, "X2", etDataX2, "Y2", etDataY2));
-        card.addView(spacer(8));
-        card.addView(sectionLabel("Data Delay (ms)"));
-        etDataDelay = createInput("3000", InputType.TYPE_CLASS_NUMBER);
-        etDataDelay.setText(String.valueOf(prefs.getLong("data_delay", 3000L)));
-        card.addView(etDataDelay);
+        body.addView(fourInputRow("X1", etDataX1, "Y1", etDataY1, "X2", etDataX2, "Y2", etDataY2));
+        body.addView(spacer(8));
+        body.addView(sectionLabel("Data Delay (ms)"));
+        etDataDelay = createInput("Delay ms", InputType.TYPE_CLASS_NUMBER);
+        setLongText(etDataDelay, prefs.getLong("data_delay", -1L));
+        body.addView(etDataDelay);
+        card.addView(body);
         return card;
     }
 
     private View buildWifiCard() {
         LinearLayout card = createCard();
+        LinearLayout body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL);
+
         btnToggleWifi = createStatusButton(enWifi);
         btnToggleWifi.setOnClickListener(v -> {
             enWifi = !enWifi;
             updateStatusButton(btnToggleWifi, enWifi);
         });
-        card.addView(moduleHeader("2. Wi-Fi", btnToggleWifi, "Pick Wi-Fi Tap", "wifi"));
+        card.addView(collapsibleModuleHeader("2. Wi-Fi", btnToggleWifi, body));
+
+        Button btnPick = createActionButton("Pick Wi-Fi Tap", COLOR_BLUE);
+        btnPick.setOnClickListener(v -> launchCoordinateCapture("wifi"));
+        body.addView(btnPick);
+        body.addView(spacer(8));
 
         etWifiX1 = createInput("X1", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
         etWifiY1 = createInput("Y1", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
         etWifiX2 = createInput("X2", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
         etWifiY2 = createInput("Y2", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
-        etWifiX1.setText(formatFloat(prefs.getFloat("tap_x", 1175f)));
-        etWifiY1.setText(formatFloat(prefs.getFloat("tap_y", 2500f)));
-        etWifiX2.setText(formatFloat(prefs.getFloat("tap_x2", 1175f)));
-        etWifiY2.setText(formatFloat(prefs.getFloat("tap_y2", 2875f)));
+        setFloatText(etWifiX1, prefs.getFloat("tap_x", -1f));
+        setFloatText(etWifiY1, prefs.getFloat("tap_y", -1f));
+        setFloatText(etWifiX2, prefs.getFloat("tap_x2", -1f));
+        setFloatText(etWifiY2, prefs.getFloat("tap_y2", -1f));
 
-        card.addView(fourInputRow("X1", etWifiX1, "Y1", etWifiY1, "X2", etWifiX2, "Y2", etWifiY2));
-        card.addView(spacer(8));
-        card.addView(sectionLabel("Wi-Fi Delay (ms)"));
-        etWifiDelay = createInput("6000", InputType.TYPE_CLASS_NUMBER);
-        etWifiDelay.setText(String.valueOf(prefs.getLong("wifi_delay", 6000L)));
-        card.addView(etWifiDelay);
+        body.addView(fourInputRow("X1", etWifiX1, "Y1", etWifiY1, "X2", etWifiX2, "Y2", etWifiY2));
+        body.addView(spacer(8));
+        body.addView(sectionLabel("Wi-Fi Delay (ms)"));
+        etWifiDelay = createInput("Delay ms", InputType.TYPE_CLASS_NUMBER);
+        setLongText(etWifiDelay, prefs.getLong("wifi_delay", -1L));
+        body.addView(etWifiDelay);
+        card.addView(body);
         return card;
     }
 
     private View buildBluetoothCard() {
         LinearLayout card = createCard();
+        LinearLayout body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL);
+
         btnToggleBt = createStatusButton(enBt);
         btnToggleBt.setOnClickListener(v -> {
             enBt = !enBt;
             updateStatusButton(btnToggleBt, enBt);
         });
-        card.addView(moduleHeader("3. Bluetooth", btnToggleBt, "Pick BT Tap", "bt"));
+        card.addView(collapsibleModuleHeader("3. Bluetooth", btnToggleBt, body));
+
+        Button btnPick = createActionButton("Pick BT Tap", COLOR_BLUE);
+        btnPick.setOnClickListener(v -> launchCoordinateCapture("bt"));
+        body.addView(btnPick);
+        body.addView(spacer(8));
 
         etBtX1 = createInput("X1", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
         etBtY1 = createInput("Y1", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
         etBtX2 = createInput("X2", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
         etBtY2 = createInput("Y2", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
-        etBtX1.setText(formatFloat(prefs.getFloat("bt_tap_x", 1450f)));
-        etBtY1.setText(formatFloat(prefs.getFloat("bt_tap_y", 450f)));
-        float btX2 = prefs.getFloat("bt_tap_x2", -1f);
-        float btY2 = prefs.getFloat("bt_tap_y2", -1f);
-        etBtX2.setText(btX2 >= 0f ? formatFloat(btX2) : "");
-        etBtY2.setText(btY2 >= 0f ? formatFloat(btY2) : "");
+        setFloatText(etBtX1, prefs.getFloat("bt_tap_x", -1f));
+        setFloatText(etBtY1, prefs.getFloat("bt_tap_y", -1f));
+        setFloatText(etBtX2, prefs.getFloat("bt_tap_x2", -1f));
+        setFloatText(etBtY2, prefs.getFloat("bt_tap_y2", -1f));
 
-        card.addView(fourInputRow("X1", etBtX1, "Y1", etBtY1, "X2", etBtX2, "Y2", etBtY2));
-        card.addView(spacer(8));
-        card.addView(sectionLabel("Bluetooth Delay (ms)"));
-        etBtDelay = createInput("12000", InputType.TYPE_CLASS_NUMBER);
-        etBtDelay.setText(String.valueOf(prefs.getLong("bt_delay", 12000L)));
-        card.addView(etBtDelay);
+        body.addView(fourInputRow("X1", etBtX1, "Y1", etBtY1, "X2", etBtX2, "Y2", etBtY2));
+        body.addView(spacer(8));
+        body.addView(sectionLabel("Bluetooth Delay (ms)"));
+        etBtDelay = createInput("Delay ms", InputType.TYPE_CLASS_NUMBER);
+        setLongText(etBtDelay, prefs.getLong("bt_delay", -1L));
+        body.addView(etBtDelay);
+        card.addView(body);
         return card;
     }
 
     private View buildLocationAndAppCard() {
         LinearLayout card = createCard();
-        LinearLayout locHeader = new LinearLayout(this);
-        locHeader.setOrientation(LinearLayout.HORIZONTAL);
-        locHeader.setGravity(Gravity.CENTER_VERTICAL);
-        TextView locTitle = new TextView(this);
-        locTitle.setText("4. Location & App");
-        locTitle.setTextColor(COLOR_TEXT);
-        locTitle.setTextSize(16f);
-        locTitle.setTypeface(Typeface.DEFAULT_BOLD);
-        locHeader.addView(locTitle, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        LinearLayout body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL);
+
         btnToggleLoc = createStatusButton(enLoc);
         btnToggleLoc.setOnClickListener(v -> {
             enLoc = !enLoc;
             updateStatusButton(btnToggleLoc, enLoc);
         });
-        locHeader.addView(btnToggleLoc);
-        card.addView(locHeader);
+        card.addView(collapsibleModuleHeader("4. Location & App", btnToggleLoc, body));
 
-        card.addView(spacer(8));
+        Button btnPick = createActionButton("Pick Location Tap", COLOR_BLUE);
+        btnPick.setOnClickListener(v -> launchCoordinateCapture("loc"));
+        body.addView(btnPick);
+        body.addView(spacer(8));
+
         etLocX = createInput("Loc X", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
         etLocY = createInput("Loc Y", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
-        etLocX.setText(formatFloat(prefs.getFloat("loc_tap_x", 1450f)));
-        etLocY.setText(formatFloat(prefs.getFloat("loc_tap_y", 450f)));
-        card.addView(twoInputRow("Loc X", etLocX, "Loc Y", etLocY));
+        setFloatText(etLocX, prefs.getFloat("loc_tap_x", -1f));
+        setFloatText(etLocY, prefs.getFloat("loc_tap_y", -1f));
+        body.addView(twoInputRow("Loc X", etLocX, "Loc Y", etLocY));
 
-        card.addView(spacer(8));
-        card.addView(sectionLabel("Location Delay (ms)"));
-        etLocDelay = createInput("15000", InputType.TYPE_CLASS_NUMBER);
-        etLocDelay.setText(String.valueOf(prefs.getLong("loc_delay", 15000L)));
-        card.addView(etLocDelay);
+        body.addView(spacer(8));
+        body.addView(sectionLabel("Location Delay (ms)"));
+        etLocDelay = createInput("Delay ms", InputType.TYPE_CLASS_NUMBER);
+        setLongText(etLocDelay, prefs.getLong("loc_delay", -1L));
+        body.addView(etLocDelay);
 
-        card.addView(spacer(14));
+        body.addView(spacer(14));
         LinearLayout appHeader = new LinearLayout(this);
         appHeader.setOrientation(LinearLayout.HORIZONTAL);
         appHeader.setGravity(Gravity.CENTER_VERTICAL);
@@ -584,97 +592,169 @@ public class MainActivity extends AppCompatActivity {
             updateStatusButton(btnToggleApp, enApp);
         });
         appHeader.addView(btnToggleApp);
-        card.addView(appHeader);
+        body.addView(appHeader);
 
-        card.addView(spacer(8));
-        card.addView(sectionLabel("Target package"));
-        etTargetPkg = createInput("com.google.android.apps.adm", InputType.TYPE_CLASS_TEXT);
-        etTargetPkg.setText(prefs.getString("target_app_pkg", "com.google.android.apps.adm"));
-        card.addView(etTargetPkg);
+        body.addView(spacer(8));
+        body.addView(sectionLabel("Target package"));
+        etTargetPkg = createInput("e.g. com.google.android.apps.adm", InputType.TYPE_CLASS_TEXT);
+        etTargetPkg.setText(prefs.getString("target_app_pkg", ""));
+        body.addView(etTargetPkg);
 
-        card.addView(spacer(8));
-        card.addView(sectionLabel("App Launch Delay (ms)"));
-        etAppDelay = createInput("18000", InputType.TYPE_CLASS_NUMBER);
-        etAppDelay.setText(String.valueOf(prefs.getLong("app_delay", 18000L)));
-        card.addView(etAppDelay);
+        body.addView(spacer(8));
+        body.addView(sectionLabel("App Launch Delay (ms)"));
+        etAppDelay = createInput("Delay ms", InputType.TYPE_CLASS_NUMBER);
+        setLongText(etAppDelay, prefs.getLong("app_delay", -1L));
+        body.addView(etAppDelay);
+        card.addView(body);
         return card;
     }
 
     private View buildCustomActionsCard() {
         LinearLayout card = createCard();
+        LinearLayout body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL);
+
+        LinearLayout header = new LinearLayout(this);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
         TextView title = new TextView(this);
         title.setText("5. Custom Actions");
         title.setTextColor(COLOR_TEXT);
         title.setTextSize(16f);
         title.setTypeface(Typeface.DEFAULT_BOLD);
-        card.addView(title);
+        header.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        header.addView(createCollapseButton(body, true));
+        card.addView(header);
 
         customActionsContainer = new LinearLayout(this);
         customActionsContainer.setOrientation(LinearLayout.VERTICAL);
         customActionsContainer.setPadding(0, dp(10), 0, dp(8));
-        card.addView(customActionsContainer);
+        body.addView(customActionsContainer);
         refreshCustomActionsList();
 
-        card.addView(sectionLabel("Condition"));
+        tvEditBanner = new TextView(this);
+        tvEditBanner.setTextColor(COLOR_AMBER);
+        tvEditBanner.setTextSize(13f);
+        tvEditBanner.setTypeface(Typeface.DEFAULT_BOLD);
+        tvEditBanner.setPadding(0, 0, 0, dp(6));
+        tvEditBanner.setVisibility(View.GONE);
+        body.addView(tvEditBanner);
+
+        body.addView(sectionLabel("Condition"));
         spActionCond = new Spinner(this);
         spActionCond.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, CONDITIONS));
         spActionCond.setBackground(inputDrawable());
         spActionCond.setPadding(dp(10), dp(8), dp(10), dp(8));
-        card.addView(spActionCond);
+        body.addView(spActionCond);
 
-        card.addView(spacer(8));
+        body.addView(spacer(8));
         etActX1 = createInput("X1", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
         etActY1 = createInput("Y1", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
         etActX2 = createInput("X2", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
         etActY2 = createInput("Y2", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
-        card.addView(fourInputRow("X1", etActX1, "Y1", etActY1, "X2", etActX2, "Y2", etActY2));
+        body.addView(fourInputRow("X1", etActX1, "Y1", etActY1, "X2", etActX2, "Y2", etActY2));
 
-        card.addView(spacer(8));
+        body.addView(spacer(8));
         etActRepeat = createInput("1", InputType.TYPE_CLASS_NUMBER);
-        etActDelay = createInput("500", InputType.TYPE_CLASS_NUMBER);
-        etActRepeat.setText("1");
-        etActDelay.setText("500");
-        card.addView(twoInputRow("Repeat (1-20)", etActRepeat, "Delay ms", etActDelay));
+        etActDelay = createInput("ms", InputType.TYPE_CLASS_NUMBER);
+        body.addView(twoInputRow("Repeat (1-20)", etActRepeat, "Delay ms", etActDelay));
 
-        card.addView(spacer(10));
+        body.addView(spacer(10));
         LinearLayout btnRow = new LinearLayout(this);
         btnRow.setOrientation(LinearLayout.HORIZONTAL);
-        Button btnAddTap = createActionButton("+ Add Tap", COLOR_BLUE);
-        Button btnAddSwipe = createActionButton("+ Add Swipe", COLOR_PURPLE);
+        btnAddTap = createActionButton("+ Add Tap", COLOR_BLUE);
+        btnAddSwipe = createActionButton("+ Add Swipe", COLOR_PURPLE);
         Button btnClearAll = createActionButton("Clear All", COLOR_RED);
 
         LinearLayout.LayoutParams b1 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         b1.rightMargin = dp(6);
-        btnAddTap.setOnClickListener(v -> addCustomAction("tap"));
+        btnAddTap.setOnClickListener(v -> saveOrAddCustomAction("tap"));
         btnRow.addView(btnAddTap, b1);
 
         LinearLayout.LayoutParams b2 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         b2.rightMargin = dp(6);
-        btnAddSwipe.setOnClickListener(v -> addCustomAction("swipe"));
+        btnAddSwipe.setOnClickListener(v -> saveOrAddCustomAction("swipe"));
         btnRow.addView(btnAddSwipe, b2);
 
         btnClearAll.setOnClickListener(v -> {
             customActions.clear();
+            cancelEditingAction();
             refreshCustomActionsList();
         });
         btnRow.addView(btnClearAll, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        card.addView(btnRow);
+        body.addView(btnRow);
+
+        btnCancelEdit = createActionButton("Cancel Edit", COLOR_MUTED);
+        btnCancelEdit.setVisibility(View.GONE);
+        LinearLayout.LayoutParams cancelLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        cancelLp.topMargin = dp(6);
+        btnCancelEdit.setOnClickListener(v -> cancelEditingAction());
+        body.addView(btnCancelEdit, cancelLp);
+
+        card.addView(body);
         return card;
     }
 
-    private void addCustomAction(String type) {
+    private void startEditingAction(int index) {
+        if (index < 0 || index >= customActions.size()) return;
+        JSONObject item = customActions.get(index);
+        editingActionIndex = index;
+
+        String cond = item.optString("cond", "always");
+        for (int i = 0; i < CONDITIONS.length; i++) {
+            if (CONDITIONS[i].equals(cond)) {
+                spActionCond.setSelection(i);
+                break;
+            }
+        }
+        setFloatText(etActX1, (float) item.optDouble("x1", -1.0));
+        setFloatText(etActY1, (float) item.optDouble("y1", -1.0));
+        setFloatText(etActX2, (float) item.optDouble("x2", -1.0));
+        setFloatText(etActY2, (float) item.optDouble("y2", -1.0));
+        etActRepeat.setText(String.valueOf(item.optInt("repeat", 1)));
+        etActDelay.setText(String.valueOf(item.optLong("delay", 0L)));
+
+        tvEditBanner.setText("Editing Action #" + (index + 1));
+        tvEditBanner.setVisibility(View.VISIBLE);
+        btnAddTap.setText("Save Tap");
+        btnAddSwipe.setText("Save Swipe");
+        btnCancelEdit.setVisibility(View.VISIBLE);
+    }
+
+    private void cancelEditingAction() {
+        editingActionIndex = -1;
+        tvEditBanner.setVisibility(View.GONE);
+        btnAddTap.setText("+ Add Tap");
+        btnAddSwipe.setText("+ Add Swipe");
+        btnCancelEdit.setVisibility(View.GONE);
+        etActX1.setText("");
+        etActY1.setText("");
+        etActX2.setText("");
+        etActY2.setText("");
+        etActRepeat.setText("");
+        etActDelay.setText("");
+    }
+
+    private void saveOrAddCustomAction(String type) {
         try {
-            JSONObject obj = new JSONObject();
+            boolean isEditing = editingActionIndex >= 0 && editingActionIndex < customActions.size();
+            JSONObject obj = isEditing ? customActions.get(editingActionIndex) : new JSONObject();
             obj.put("type", type);
-            obj.put("enabled", true);
+            if (!isEditing) obj.put("enabled", true);
             obj.put("cond", CONDITIONS[spActionCond.getSelectedItemPosition()]);
-            obj.put("x1", parseFloatSafe(etActX1.getText().toString(), 500f));
-            obj.put("y1", parseFloatSafe(etActY1.getText().toString(), 1200f));
-            obj.put("x2", parseFloatSafe(etActX2.getText().toString(), 500f));
-            obj.put("y2", parseFloatSafe(etActY2.getText().toString(), 600f));
+            obj.put("x1", parseFloatSafe(etActX1.getText().toString(), -1f));
+            obj.put("y1", parseFloatSafe(etActY1.getText().toString(), -1f));
+            obj.put("x2", parseFloatSafe(etActX2.getText().toString(), -1f));
+            obj.put("y2", parseFloatSafe(etActY2.getText().toString(), -1f));
             obj.put("repeat", Math.max(1, Math.min(20, (int) parseLongSafe(etActRepeat.getText().toString(), 1L))));
-            obj.put("delay", Math.max(0L, parseLongSafe(etActDelay.getText().toString(), 500L)));
-            customActions.add(obj);
+            obj.put("delay", Math.max(0L, parseLongSafe(etActDelay.getText().toString(), 0L)));
+
+            if (!isEditing) {
+                customActions.add(obj);
+            } else {
+                Toast.makeText(this, "Updated Action #" + (editingActionIndex + 1), Toast.LENGTH_SHORT).show();
+            }
+            cancelEditingAction();
             refreshCustomActionsList();
         } catch (JSONException ignored) {
         }
@@ -695,8 +775,8 @@ public class MainActivity extends AppCompatActivity {
 
             String type = item.optString("type", "tap").toUpperCase();
             String cond = item.optString("cond", "always");
-            int x1 = (int) item.optDouble("x1", 0), y1 = (int) item.optDouble("y1", 0);
-            int x2 = (int) item.optDouble("x2", 0), y2 = (int) item.optDouble("y2", 0);
+            int x1 = (int) item.optDouble("x1", -1), y1 = (int) item.optDouble("y1", -1);
+            int x2 = (int) item.optDouble("x2", -1), y2 = (int) item.optDouble("y2", -1);
             int rep = item.optInt("repeat", 1);
             long delay = item.optLong("delay", 0);
             boolean enabled = item.optBoolean("enabled", true);
@@ -721,11 +801,15 @@ public class MainActivity extends AppCompatActivity {
                 } catch (JSONException ignored) {
                 }
             });
+            Button btnEdit = createCompactButton("✎", COLOR_AMBER);
+            btnEdit.setOnClickListener(v -> startEditingAction(index));
+
             Button btnUp = createCompactButton("↑", COLOR_BLUE);
             btnUp.setOnClickListener(v -> {
                 if (index > 0) {
                     JSONObject prev = customActions.remove(index);
                     customActions.add(index - 1, prev);
+                    cancelEditingAction();
                     refreshCustomActionsList();
                 }
             });
@@ -734,16 +818,19 @@ public class MainActivity extends AppCompatActivity {
                 if (index < customActions.size() - 1) {
                     JSONObject curr = customActions.remove(index);
                     customActions.add(index + 1, curr);
+                    cancelEditingAction();
                     refreshCustomActionsList();
                 }
             });
             Button btnDel = createCompactButton("✕", COLOR_RED);
             btnDel.setOnClickListener(v -> {
                 customActions.remove(index);
+                cancelEditingAction();
                 refreshCustomActionsList();
             });
 
             ctrlRow.addView(spacedBtn(btnEn, 6));
+            ctrlRow.addView(spacedBtn(btnEdit, 6));
             ctrlRow.addView(spacedBtn(btnUp, 6));
             ctrlRow.addView(spacedBtn(btnDown, 6));
             ctrlRow.addView(btnDel);
@@ -794,31 +881,30 @@ public class MainActivity extends AppCompatActivity {
         editor.putStringSet(SmsReceiver.KEY_ALLOWED_NUMBERS, new LinkedHashSet<>(allowedNumbers));
         editor.putString("device_label", etDeviceLabel.getText().toString().trim());
         editor.putBoolean("en_data", enData);
-        editor.putFloat("data_tap_x", parseFloatSafe(etDataX1.getText().toString(), 1175f));
-        editor.putFloat("data_tap_y", parseFloatSafe(etDataY1.getText().toString(), 2275f));
-        editor.putFloat("data_tap_x2", parseFloatSafe(etDataX2.getText().toString(), 1175f));
-        editor.putFloat("data_tap_y2", parseFloatSafe(etDataY2.getText().toString(), 2775f));
-        editor.putLong("data_delay", parseLongSafe(etDataDelay.getText().toString(), 3000L));
+        editor.putFloat("data_tap_x", parseFloatSafe(etDataX1.getText().toString(), -1f));
+        editor.putFloat("data_tap_y", parseFloatSafe(etDataY1.getText().toString(), -1f));
+        editor.putFloat("data_tap_x2", parseFloatSafe(etDataX2.getText().toString(), -1f));
+        editor.putFloat("data_tap_y2", parseFloatSafe(etDataY2.getText().toString(), -1f));
+        editor.putLong("data_delay", parseLongSafe(etDataDelay.getText().toString(), -1L));
         editor.putBoolean("en_wifi", enWifi);
-        editor.putFloat("tap_x", parseFloatSafe(etWifiX1.getText().toString(), 1175f));
-        editor.putFloat("tap_y", parseFloatSafe(etWifiY1.getText().toString(), 2500f));
-        editor.putFloat("tap_x2", parseFloatSafe(etWifiX2.getText().toString(), 1175f));
-        editor.putFloat("tap_y2", parseFloatSafe(etWifiY2.getText().toString(), 2875f));
-        editor.putLong("wifi_delay", parseLongSafe(etWifiDelay.getText().toString(), 6000L));
+        editor.putFloat("tap_x", parseFloatSafe(etWifiX1.getText().toString(), -1f));
+        editor.putFloat("tap_y", parseFloatSafe(etWifiY1.getText().toString(), -1f));
+        editor.putFloat("tap_x2", parseFloatSafe(etWifiX2.getText().toString(), -1f));
+        editor.putFloat("tap_y2", parseFloatSafe(etWifiY2.getText().toString(), -1f));
+        editor.putLong("wifi_delay", parseLongSafe(etWifiDelay.getText().toString(), -1L));
         editor.putBoolean("en_bt", enBt);
-        editor.putFloat("bt_tap_x", parseFloatSafe(etBtX1.getText().toString(), 1450f));
-        editor.putFloat("bt_tap_y", parseFloatSafe(etBtY1.getText().toString(), 450f));
+        editor.putFloat("bt_tap_x", parseFloatSafe(etBtX1.getText().toString(), -1f));
+        editor.putFloat("bt_tap_y", parseFloatSafe(etBtY1.getText().toString(), -1f));
         editor.putFloat("bt_tap_x2", parseFloatSafe(etBtX2.getText().toString(), -1f));
         editor.putFloat("bt_tap_y2", parseFloatSafe(etBtY2.getText().toString(), -1f));
-        editor.putLong("bt_delay", parseLongSafe(etBtDelay.getText().toString(), 12000L));
+        editor.putLong("bt_delay", parseLongSafe(etBtDelay.getText().toString(), -1L));
         editor.putBoolean("en_loc", enLoc);
-        editor.putFloat("loc_tap_x", parseFloatSafe(etLocX.getText().toString(), 1450f));
-        editor.putFloat("loc_tap_y", parseFloatSafe(etLocY.getText().toString(), 450f));
-        editor.putLong("loc_delay", parseLongSafe(etLocDelay.getText().toString(), 15000L));
+        editor.putFloat("loc_tap_x", parseFloatSafe(etLocX.getText().toString(), -1f));
+        editor.putFloat("loc_tap_y", parseFloatSafe(etLocY.getText().toString(), -1f));
+        editor.putLong("loc_delay", parseLongSafe(etLocDelay.getText().toString(), -1L));
         editor.putBoolean("en_app", enApp);
-        String pkg = etTargetPkg.getText().toString().trim();
-        editor.putString("target_app_pkg", pkg.isEmpty() ? "com.google.android.apps.adm" : pkg);
-        editor.putLong("app_delay", parseLongSafe(etAppDelay.getText().toString(), 18000L));
+        editor.putString("target_app_pkg", etTargetPkg.getText().toString().trim());
+        editor.putLong("app_delay", parseLongSafe(etAppDelay.getText().toString(), -1L));
         JSONArray arr = new JSONArray();
         for (JSONObject obj : customActions) arr.put(obj);
         editor.putString("custom_actions_json", arr.toString());
@@ -861,9 +947,7 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    private LinearLayout moduleHeader(String titleText, Button statusBtn, String pickLabel, String captureTarget) {
-        LinearLayout col = new LinearLayout(this);
-        col.setOrientation(LinearLayout.VERTICAL);
+    private LinearLayout collapsibleModuleHeader(String titleText, Button statusBtn, View bodyToToggle) {
         LinearLayout top = new LinearLayout(this);
         top.setOrientation(LinearLayout.HORIZONTAL);
         top.setGravity(Gravity.CENTER_VERTICAL);
@@ -873,14 +957,28 @@ public class MainActivity extends AppCompatActivity {
         tv.setTextSize(16f);
         tv.setTypeface(Typeface.DEFAULT_BOLD);
         top.addView(tv, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        top.addView(statusBtn);
-        col.addView(top);
-        col.addView(spacer(8));
-        Button btnPick = createActionButton(pickLabel, COLOR_BLUE);
-        btnPick.setOnClickListener(v -> launchCoordinateCapture(captureTarget));
-        col.addView(btnPick);
-        col.addView(spacer(8));
-        return col;
+        top.addView(spacedBtn(statusBtn, 6));
+        top.addView(createCollapseButton(bodyToToggle, true));
+        return top;
+    }
+
+    private Button createCollapseButton(View target, boolean initiallyExpanded) {
+        target.setVisibility(initiallyExpanded ? View.VISIBLE : View.GONE);
+        Button btn = createCompactButton(initiallyExpanded ? "Hide" : "Show", COLOR_INPUT);
+        btn.setOnClickListener(v -> {
+            boolean show = target.getVisibility() != View.VISIBLE;
+            target.setVisibility(show ? View.VISIBLE : View.GONE);
+            btn.setText(show ? "Hide" : "Show");
+        });
+        return btn;
+    }
+
+    private void setFloatText(EditText et, float val) {
+        et.setText(val >= 0f ? formatFloat(val) : "");
+    }
+
+    private void setLongText(EditText et, long val) {
+        et.setText(val >= 0L ? String.valueOf(val) : "");
     }
 
     private View fourInputRow(String l1, EditText e1, String l2, EditText e2, String l3, EditText e3, String l4, EditText e4) {

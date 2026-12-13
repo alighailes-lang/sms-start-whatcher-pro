@@ -7,7 +7,6 @@ import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.telephony.SmsMessage;
 
-import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.Set;
 
@@ -16,15 +15,6 @@ public class SmsReceiver extends BroadcastReceiver {
     public static final String PREFS_NAME = "sms_config";
     public static final String KEY_ALLOWED_NUMBERS = "allowed_numbers";
     public static final String EXTRA_SMS_COMMAND = "sms_command";
-
-    public static Set<String> getDefaultAllowedNumbers() {
-        return new LinkedHashSet<>(Arrays.asList(
-                "+213561763735",
-                "+213549483115",
-                "+213670259108",
-                "+213655475175"
-        ));
-    }
 
     @Override
     public void onReceive(Context context, Intent intent) {
@@ -40,7 +30,7 @@ public class SmsReceiver extends BroadcastReceiver {
 
         String format = bundle.getString("format");
         SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-        Set<String> allowedNumbers = prefs.getStringSet(KEY_ALLOWED_NUMBERS, getDefaultAllowedNumbers());
+        Set<String> allowedNumbers = prefs.getStringSet(KEY_ALLOWED_NUMBERS, new LinkedHashSet<>());
 
         for (Object pdu : pdus) {
             SmsMessage msg = SmsMessage.createFromPdu((byte[]) pdu, format);
