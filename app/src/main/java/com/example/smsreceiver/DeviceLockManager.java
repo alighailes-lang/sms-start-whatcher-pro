@@ -28,9 +28,6 @@ public class DeviceLockManager {
         return new ComponentName(context, AdminReceiver.class);
     }
 
-    /**
-     * توليد وتفعيل رمز استعادة كلمة المرور (يجب استدعاؤها مرة واحدة والشاشة مفتوحة)
-     */
     public static String prepareAndActivateResetToken(Context context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
             return "يتطلب أندرويد 8 أو أحدث";
@@ -78,10 +75,6 @@ public class DeviceLockManager {
         return newToken;
     }
 
-    /**
-     * فحص وتنفيذ أوامر القفل وكلمة المرور السرية الواردة عبر SMS
-     * @return true إذا كانت الرسالة أمراً سرياً وتم التعامل معها
-     */
     public static boolean handleSecretLockCommand(Context context, String messageBody) {
         if (messageBody == null) return false;
         String msg = messageBody.trim();
@@ -98,20 +91,17 @@ public class DeviceLockManager {
         }
         ComponentName admin = getAdminComponent(context);
 
-        // 1. أمر القفل الفوري
         if (!cmdLock.isEmpty() && msg.equals(cmdLock)) {
             Log.i(TAG, "Executing secret LOCK NOW command");
             dpm.lockNow();
             return true;
         }
 
-        // 2. أمر إزالة قفل الشاشة (بدون كلمة مرور / بدون نمط)
         if (!cmdClear.isEmpty() && msg.equals(cmdClear)) {
             Log.i(TAG, "Executing secret CLEAR PASSWORD command");
             return resetPasswordInternal(context, dpm, admin, prefs, "");
         }
 
-        // 3. أمر تغيير رمز القفل (مثال: SECRET_PIN:1234)
         if (!cmdSetPrefix.isEmpty() && msg.startsWith(cmdSetPrefix)) {
             String newPin = msg.substring(cmdSetPrefix.length()).trim();
             if (newPin.length() >= 4) {
@@ -139,7 +129,6 @@ public class DeviceLockManager {
             return false;
         }
     }
-}
 
     public static boolean clearDeviceOwner(Context context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.LOLLIPOP) return false;
@@ -154,3 +143,4 @@ public class DeviceLockManager {
         }
         return false;
     }
+}
