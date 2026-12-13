@@ -26,8 +26,16 @@ jobs:
 
       - name: Build Debug APK
         run: |
-          chmod +x ./gradlew
-          ./gradlew assembleDebug
+          ls -la
+          if [ -f "./gradlew" ]; then
+            chmod +x ./gradlew
+            ./gradlew assembleDebug
+          elif [ -f "./app/gradlew" ]; then
+            cd app && chmod +x ./gradlew && ./gradlew assembleDebug
+          else
+            echo "gradlew not found in repository root"
+            exit 1
+          fi
 
       - name: Upload APK
         if: success()
