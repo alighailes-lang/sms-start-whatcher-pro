@@ -164,6 +164,12 @@ public class WifiTriggerActivity extends Activity {
                         | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
                         | WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
         );
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            android.app.KeyguardManager km = (android.app.KeyguardManager) getSystemService(Context.KEYGUARD_SERVICE);
+            if (km != null && km.isKeyguardLocked()) {
+                km.requestDismissKeyguard(this, null);
+            }
+        }
     }
 
     private void postTracked(Runnable r, long delayMs) {
