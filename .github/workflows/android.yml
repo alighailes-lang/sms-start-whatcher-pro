@@ -17,25 +17,21 @@ jobs:
           distribution: 'temurin'
 
       - name: Restore static debug keystore
-        if: ${{ secrets.DEBUG_KEYSTORE_BASE64 != '' }}
         env:
           DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
         run: |
-          mkdir -p $HOME/.android
-          echo "$DEBUG_KEYSTORE_BASE64" | base64 -d > $HOME/.android/debug.keystore
+          if [ -n "$DEBUG_KEYSTORE_BASE64" ]; then
+            mkdir -p $HOME/.android
+            echo "$DEBUG_KEYSTORE_BASE64" | base64 -d > $HOME/.android/debug.keystore
+            echo "Restored static debug.keystore"
+          else
+            echo "No DEBUG_KEYSTORE_BASE64 secret set, using default debug keystore"
+          fi
 
       - name: Build Debug APK
         run: |
-          ls -la
-          if [ -f "./gradlew" ]; then
-            chmod +x ./gradlew
-            ./gradlew assembleDebug
-          elif [ -f "./app/gradlew" ]; then
-            cd app && chmod +x ./gradlew && ./gradlew assembleDebug
-          else
-            echo "gradlew not found in repository root"
-            exit 1
-          fi
+          chmod +x ./gradlew
+          ./gradlew assembleDebug
 
       - name: Upload APK
         if: success()
