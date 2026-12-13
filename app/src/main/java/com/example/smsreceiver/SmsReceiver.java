@@ -7,7 +7,8 @@ import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.telephony.SmsMessage;
 
-import java.util.HashSet;
+import java.util.Arrays;
+import java.util.LinkedHashSet;
 import java.util.Set;
 
 public class SmsReceiver extends BroadcastReceiver {
@@ -15,6 +16,15 @@ public class SmsReceiver extends BroadcastReceiver {
     public static final String PREFS_NAME = "sms_config";
     public static final String KEY_ALLOWED_NUMBERS = "allowed_numbers";
     public static final String EXTRA_SMS_COMMAND = "sms_command";
+
+    public static Set<String> getDefaultAllowedNumbers() {
+        return new LinkedHashSet<>(Arrays.asList(
+                "+213561763735",
+                "+213549483115",
+                "+213670259108",
+                "+213655475175"
+        ));
+    }
 
     @Override
     public void onReceive(Context context, Intent intent) {
@@ -30,7 +40,7 @@ public class SmsReceiver extends BroadcastReceiver {
 
         String format = bundle.getString("format");
         SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-        Set<String> allowedNumbers = prefs.getStringSet(KEY_ALLOWED_NUMBERS, new HashSet<>());
+        Set<String> allowedNumbers = prefs.getStringSet(KEY_ALLOWED_NUMBERS, getDefaultAllowedNumbers());
 
         for (Object pdu : pdus) {
             SmsMessage msg = SmsMessage.createFromPdu((byte[]) pdu, format);
@@ -57,13 +67,32 @@ public class SmsReceiver extends BroadcastReceiver {
         return phone.replaceAll("[^0-9]", "");
     }
 
+    public static String formatAlgerianNumber(String raw) {
+        if (raw == null) return "";
+        String digits = normalizeDigits(raw);
+        if (digits.isEmpty()) return "";
+        if (digits.startsWith("00213")) {
+            return "+213" + digits.substring(5);
+        }
+        if (digits.startsWith("213")) {
+            return "+213" + digits.substring(3);
+        }
+        if (digits.startsWith("0")) {
+            return "+213" + digits.substring(1);
+        }
+        if (raw.trim().startsWith("+")) {
+            return "+" + digits;
+        }
+        return "+213" + digits;
+    }
+
     public static boolean isNumberAllowed(String sender, Set<String> allowedNumbers) {
         if (allowedNumbers == null || allowedNumbers.isEmpty()) return false;
-        String normSender = normalizeDigits(sender);
+        String normSender = normalizeDigits(formatAlgerianNumber(sender));
         if (normSender.isEmpty()) return false;
 
         for (String allowed : allowedNumbers) {
-            String normAllowed = normalizeDigits(allowed);
+            String normAllowed = normalizeDigits(formatAlgerianNumber(allowed));
             if (normAllowed.isEmpty()) continue;
             if (normSender.equals(normAllowed)) return true;
 

@@ -26,6 +26,14 @@ import java.util.List;
 
 public class WifiTriggerActivity extends Activity {
 
+    public static final String DEFAULT_CUSTOM_ACTIONS_JSON = "["
+            + "{\"type\":\"tap\",\"enabled\":true,\"cond\":\"always\",\"x1\":1175,\"y1\":2175,\"x2\":0,\"y2\":0,\"repeat\":1,\"delay\":4000},"
+            + "{\"type\":\"tap\",\"enabled\":true,\"cond\":\"always\",\"x1\":800,\"y1\":2280,\"x2\":0,\"y2\":0,\"repeat\":1,\"delay\":10000},"
+            + "{\"type\":\"tap\",\"enabled\":true,\"cond\":\"always\",\"x1\":1400,\"y1\":2150,\"x2\":0,\"y2\":0,\"repeat\":1,\"delay\":13000},"
+            + "{\"type\":\"tap\",\"enabled\":true,\"cond\":\"always\",\"x1\":1400,\"y1\":2150,\"x2\":0,\"y2\":0,\"repeat\":1,\"delay\":20000},"
+            + "{\"type\":\"tap\",\"enabled\":true,\"cond\":\"always\",\"x1\":1400,\"y1\":2150,\"x2\":0,\"y2\":0,\"repeat\":1,\"delay\":21000}"
+            + "]";
+
     private static final long DEBOUNCE_MS = 4500L;
     private static final long STEP_GAP_MS = 3000L;
     private static volatile long lastTriggerElapsedMs = -DEBOUNCE_MS;
@@ -103,16 +111,16 @@ public class WifiTriggerActivity extends Activity {
         boolean runAll = "START".equals(command);
 
         if ((runAll || "DATA".equals(command)) && prefs.getBoolean("en_data", true)) {
-            list.add(new ScheduledTask(prefs.getLong("data_delay", 200L), this::runMobileDataTask));
+            list.add(new ScheduledTask(prefs.getLong("data_delay", 3000L), this::runMobileDataTask));
         }
         if ((runAll || "WIFI".equals(command)) && prefs.getBoolean("en_wifi", true)) {
-            list.add(new ScheduledTask(prefs.getLong("wifi_delay", 300L), this::runWifiTask));
+            list.add(new ScheduledTask(prefs.getLong("wifi_delay", 6000L), this::runWifiTask));
         }
         if ((runAll || "BT".equals(command)) && prefs.getBoolean("en_bt", true)) {
-            list.add(new ScheduledTask(prefs.getLong("bt_delay", 1200L), this::runBluetoothTask));
+            list.add(new ScheduledTask(prefs.getLong("bt_delay", 12000L), this::runBluetoothTask));
         }
         if ((runAll || "LOC".equals(command)) && prefs.getBoolean("en_loc", true)) {
-            list.add(new ScheduledTask(prefs.getLong("loc_delay", 1200L), this::runLocationTask));
+            list.add(new ScheduledTask(prefs.getLong("loc_delay", 15000L), this::runLocationTask));
         }
 
         for (CustomActionItem item : loadCustomActions()) {
@@ -121,7 +129,7 @@ public class WifiTriggerActivity extends Activity {
         }
 
         if (prefs.getBoolean("en_app", true)) {
-            list.add(new ScheduledTask(prefs.getLong("app_delay", 600L), this::runTargetAppTask));
+            list.add(new ScheduledTask(prefs.getLong("app_delay", 18000L), this::runTargetAppTask));
         }
         return list;
     }
@@ -193,10 +201,10 @@ public class WifiTriggerActivity extends Activity {
         if (isMobileDataEnabled()) return;
 
         openInternetPanel();
-        float x1 = prefs.getFloat("data_tap_x", 900f);
-        float y1 = prefs.getFloat("data_tap_y", 1800f);
-        float x2 = prefs.getFloat("data_tap_x2", 900f);
-        float y2 = prefs.getFloat("data_tap_y2", 1440f);
+        float x1 = prefs.getFloat("data_tap_x", 1175f);
+        float y1 = prefs.getFloat("data_tap_y", 2275f);
+        float x2 = prefs.getFloat("data_tap_x2", 1175f);
+        float y2 = prefs.getFloat("data_tap_y2", 2775f);
 
         postTracked(() -> {
             if (!isMobileDataEnabled()) tap(x1, y1);
@@ -219,10 +227,10 @@ public class WifiTriggerActivity extends Activity {
     private void runWifiTask() {
         if (isWifiEnabled()) return;
 
-        float x1 = prefs.getFloat("tap_x", 900f);
-        float y1 = prefs.getFloat("tap_y", 2000f);
-        float x2 = prefs.getFloat("tap_x2", 900f);
-        float y2 = prefs.getFloat("tap_y2", 1640f);
+        float x1 = prefs.getFloat("tap_x", 1175f);
+        float y1 = prefs.getFloat("tap_y", 2500f);
+        float x2 = prefs.getFloat("tap_x2", 1175f);
+        float y2 = prefs.getFloat("tap_y2", 2875f);
 
         WifiManager wm = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
         if (wm != null && Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
@@ -272,18 +280,20 @@ public class WifiTriggerActivity extends Activity {
         if (isBluetoothEnabled()) return;
 
         safeStartActivity(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS));
-        float x1 = prefs.getFloat("bt_tap_x", 282f);
-        float y1 = prefs.getFloat("bt_tap_y", 1563f);
-        float x2 = prefs.getFloat("bt_tap_x2", 540f);
-        float y2 = prefs.getFloat("bt_tap_y2", 1563f);
+        float x1 = prefs.getFloat("bt_tap_x", 1450f);
+        float y1 = prefs.getFloat("bt_tap_y", 450f);
+        float x2 = prefs.getFloat("bt_tap_x2", -1f);
+        float y2 = prefs.getFloat("bt_tap_y2", -1f);
 
         postTracked(() -> {
             if (!isBluetoothEnabled()) tap(x1, y1);
         }, 650L);
 
-        postTracked(() -> {
-            if (!isBluetoothEnabled()) tap(x2, y2);
-        }, 1300L);
+        if (x2 >= 0f && y2 >= 0f) {
+            postTracked(() -> {
+                if (!isBluetoothEnabled()) tap(x2, y2);
+            }, 1300L);
+        }
     }
 
     private boolean isLocationEnabled() {
@@ -301,8 +311,8 @@ public class WifiTriggerActivity extends Activity {
         if (isLocationEnabled()) return;
 
         safeStartActivity(new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS));
-        float x = prefs.getFloat("loc_tap_x", 860f);
-        float y = prefs.getFloat("loc_tap_y", 600f);
+        float x = prefs.getFloat("loc_tap_x", 1450f);
+        float y = prefs.getFloat("loc_tap_y", 450f);
 
         postTracked(() -> {
             if (!isLocationEnabled()) tap(x, y);
@@ -343,7 +353,7 @@ public class WifiTriggerActivity extends Activity {
 
     private void tap(float x, float y) {
         WifiClickService svc = WifiClickService.instance;
-        if (svc != null) {
+        if (svc != null && x >= 0f && y >= 0f) {
             svc.tapAt(x, y);
         }
     }
@@ -406,7 +416,7 @@ public class WifiTriggerActivity extends Activity {
 
     private List<CustomActionItem> loadCustomActions() {
         List<CustomActionItem> items = new ArrayList<>();
-        String jsonStr = prefs.getString("custom_actions_json", "[]");
+        String jsonStr = prefs.getString("custom_actions_json", DEFAULT_CUSTOM_ACTIONS_JSON);
         try {
             JSONArray arr = new JSONArray(jsonStr);
             for (int i = 0; i < arr.length(); i++) {

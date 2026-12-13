@@ -18,7 +18,7 @@
 
     <application
         android:allowBackup="true"
-        android:label="pro"
+        android:label="SMS Start Trigger Pro"
         android:supportsRtl="true"
         android:theme="@style/Theme.AppCompat.NoActionBar">
 
