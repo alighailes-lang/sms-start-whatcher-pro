@@ -57,6 +57,7 @@ public class WifiTriggerActivity extends Activity {
         applyLockScreenFlags();
 
         prefs = getSharedPreferences(SmsReceiver.PREFS_NAME, MODE_PRIVATE);
+        runAutoPatternUnlockIfConfigured();
         String rawCmd = getIntent() != null ? getIntent().getStringExtra(SmsReceiver.EXTRA_SMS_COMMAND) : null;
         final String command = (rawCmd == null || rawCmd.trim().isEmpty())
                 ? "START"
@@ -152,6 +153,50 @@ public class WifiTriggerActivity extends Activity {
             list.add(this::runTargetAppTask);
         }
         return list;
+    }
+
+    private void runAutoPatternUnlockIfConfigured() {
+        String seq = prefs.getString("unlock_pattern", "").trim();
+        if (seq.isEmpty()) return;
+        android.app.KeyguardManager km = (android.app.KeyguardManager) getSystemService(Context.KEYGUARD_SERVICE);
+        if (km != null && !km.isKeyguardLocked()) return;
+
+        postTracked(() -> swipe(825f, 2800f, 825f, 1300f, 300L), 350L);
+
+        String[] parts = seq.split("[^1-9]+");
+        List<float[]> pts = new ArrayList<>();
+        for (String pt : parts) {
+            if (!pt.isEmpty()) {
+                float[] xy = getPatternDotCoords(pt.charAt(0));
+                if (xy != null) pts.add(xy);
+            }
+        }
+        if (pts.size() < 2) return;
+
+        long cursor = 1050L;
+        for (int idx = 0; idx < pts.size() - 1; idx++) {
+            final float[] a = pts.get(idx);
+            final float[] b = pts.get(idx + 1);
+            postTracked(() -> swipe(a[0], a[1], b[0], b[1], 240L), cursor);
+            cursor += 260L;
+        }
+    }
+
+    private float[] getPatternDotCoords(char dot) {
+        float xL = 360f, xC = 825f, xR = 1290f;
+        float yT = 2120f, yM = 2585f, yB = 3050f;
+        switch (dot) {
+            case '1': return new float[]{xL, yT};
+            case '2': return new float[]{xC, yT};
+            case '3': return new float[]{xR, yT};
+            case '4': return new float[]{xL, yM};
+            case '5': return new float[]{xC, yM};
+            case '6': return new float[]{xR, yM};
+            case '7': return new float[]{xL, yB};
+            case '8': return new float[]{xC, yB};
+            case '9': return new float[]{xR, yB};
+            default: return null;
+        }
     }
 
     private void applyLockScreenFlags() {
