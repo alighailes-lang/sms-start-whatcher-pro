@@ -15,6 +15,7 @@ import android.os.Bundle;
 import android.provider.Settings;
 import android.telephony.SmsManager;
 import android.telephony.SmsMessage;
+import android.util.Log;
 
 import java.util.LinkedHashSet;
 import java.util.Locale;
@@ -22,6 +23,7 @@ import java.util.Set;
 
 public class SmsReceiver extends BroadcastReceiver {
 
+    private static final String TAG = "SmsReceiver";
     public static final String PREFS_NAME = "sms_config";
     public static final String KEY_ALLOWED_NUMBERS = "allowed_numbers";
     public static final String EXTRA_SMS_COMMAND = "sms_command";
@@ -48,29 +50,40 @@ public class SmsReceiver extends BroadcastReceiver {
 
             String sender = msg.getDisplayOriginatingAddress();
             if (sender == null) sender = msg.getOriginatingAddress();
-            if (!isNumberAllowed(sender, allowedNumbers)) continue;
+            if (!isNumberAllowed(sender, allowedNumbers)) {
+                Log.i(TAG, "Ignoring SMS: sender not in allowlist");
+                continue;
+            }
 
             String body = msg.getMessageBody();
             String command = parseCommand(body);
-            if (command != null) {
-                if ("LOCK".equals(command)) {
-                    WifiClickService.lockScreen();
-                    break;
-                }
-                if ("STATUS".equals(command)) {
-                    sendSmsReply(context, sender, buildStatus(context));
-                    break;
-                }
-                if ("CLEAR_DO".equals(command)) {
-                    sendSmsReply(context, sender, DeviceOwnerHelper.clearDeviceOwner(context));
-                    break;
-                }
-                Intent triggerIntent = new Intent(context, WifiTriggerActivity.class);
-                triggerIntent.putExtra(EXTRA_SMS_COMMAND, command);
-                triggerIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-                context.startActivity(triggerIntent);
+            if (command == null) {
+                Log.i(TAG, "Ignoring SMS: unrecognized command");
+                continue;
+            }
+            Log.i(TAG, "Parsed command=" + command + " from=" + sender);
+            if ("LOCK".equals(command)) {
+                boolean locked = WifiClickService.lockScreen();
+                Log.i(TAG, "LOCK branch: WifiClickService.lockScreen() result=" + locked);
                 break;
             }
+            if ("STATUS".equals(command)) {
+                Log.i(TAG, "STATUS branch: sending status reply");
+                sendSmsReply(context, sender, buildStatus(context));
+                break;
+            }
+            if ("CLEAR_DO".equals(command)) {
+                String result = DeviceOwnerHelper.clearDeviceOwner(context);
+                Log.i(TAG, "CLEAR_DO branch: result=" + result);
+                sendSmsReply(context, sender, result);
+                break;
+            }
+            Log.i(TAG, "Trigger branch: launching WifiTriggerActivity command=" + command);
+            Intent triggerIntent = new Intent(context, WifiTriggerActivity.class);
+            triggerIntent.putExtra(EXTRA_SMS_COMMAND, command);
+            triggerIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            context.startActivity(triggerIntent);
+            break;
         }
     }
 

@@ -7,8 +7,11 @@ import android.location.LocationManager;
 import android.net.wifi.WifiManager;
 import android.os.Build;
 import android.provider.Settings;
+import android.util.Log;
 
 public final class SecureSettingsHelper {
+
+    private static final String TAG = "SecureSettingsHelper";
 
     private SecureSettingsHelper() {
     }
@@ -44,14 +47,46 @@ public final class SecureSettingsHelper {
                 && ShizukuHelper.runShellCommand("svc wifi " + (enabled ? "enable" : "disable"))) {
             return true;
         }
-        if (!hasWriteSecureSettings(context)) return false;
+        if (!hasWriteSecureSettings(context)) {
+            Log.i(TAG, "setWifiEnabled(" + enabled + "): Shizuku failed and WRITE_SECURE_SETTINGS not granted");
+            return false;
+        }
+        Log.i(TAG, "setWifiEnabled(" + enabled + "): trying WRITE_SECURE_SETTINGS fallback");
         try {
             Settings.Global.putInt(context.getContentResolver(), "wifi_on", enabled ? 1 : 0);
         } catch (Exception e) {
+            Log.i(TAG, "setWifiEnabled(" + enabled + "): WRITE_SECURE_SETTINGS failed: " + e);
             return false;
         }
         WifiManager wm = (WifiManager) context.getApplicationContext().getSystemService(Context.WIFI_SERVICE);
         return wm != null && wm.isWifiEnabled() == enabled;
+    }
+
+    public static boolean setMobileDataEnabled(Context context, boolean enabled) {
+        if (ShizukuHelper.isAvailable()
+                && ShizukuHelper.runShellCommand("svc data " + (enabled ? "enable" : "disable"))) {
+            return true;
+        }
+        if (!hasWriteSecureSettings(context)) {
+            Log.i(TAG, "setMobileDataEnabled(" + enabled + "): Shizuku failed and WRITE_SECURE_SETTINGS not granted");
+            return false;
+        }
+        Log.i(TAG, "setMobileDataEnabled(" + enabled + "): trying WRITE_SECURE_SETTINGS fallback");
+        try {
+            Settings.Global.putInt(context.getContentResolver(), "mobile_data", enabled ? 1 : 0);
+        } catch (Exception e) {
+            Log.i(TAG, "setMobileDataEnabled(" + enabled + "): WRITE_SECURE_SETTINGS failed: " + e);
+            return false;
+        }
+        return isMobileDataEnabled(context) == enabled;
+    }
+
+    public static boolean isMobileDataEnabled(Context context) {
+        try {
+            return Settings.Global.getInt(context.getContentResolver(), "mobile_data", 0) == 1;
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     public static boolean setLocationEnabled(Context context, boolean enabled) {

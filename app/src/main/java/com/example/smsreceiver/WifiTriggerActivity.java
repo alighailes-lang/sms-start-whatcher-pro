@@ -16,6 +16,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.provider.Settings;
+import android.util.Log;
 import android.view.WindowManager;
 
 import org.json.JSONArray;
@@ -26,6 +27,7 @@ import java.util.List;
 
 public class WifiTriggerActivity extends Activity {
 
+    private static final String TAG = "WifiTriggerActivity";
     private static final long DEBOUNCE_MS = 4500L;
     private static final long STEP_GAP_MS = 3000L;
     private static volatile long lastTriggerElapsedMs = -DEBOUNCE_MS;
@@ -64,6 +66,7 @@ public class WifiTriggerActivity extends Activity {
                 : rawCmd.trim().toUpperCase();
 
         boolean use3sGap = prefs.getBoolean("use_3s_gap", false);
+        Log.i(TAG, "Trigger started: command=" + command + ", use3sGap=" + use3sGap);
         List<Runnable> tasks = buildTaskList(command);
 
         if (tasks.isEmpty()) {
@@ -243,6 +246,9 @@ public class WifiTriggerActivity extends Activity {
     private void runMobileDataTask() {
         if (isMobileDataEnabled()) return;
 
+        if (SecureSettingsHelper.setMobileDataEnabled(this, true)) return;
+
+        Log.i(TAG, "Mobile data: direct enable failed, falling back to accessibility panel taps");
         openInternetPanel();
         float x1 = prefs.getFloat("data_tap_x", -1f);
         float y1 = prefs.getFloat("data_tap_y", -1f);
@@ -276,6 +282,7 @@ public class WifiTriggerActivity extends Activity {
 
         if (SecureSettingsHelper.setWifiEnabled(this, true)) return;
 
+        Log.i(TAG, "Wi-Fi: direct enable failed, falling back to accessibility panel taps");
         float x1 = prefs.getFloat("tap_x", -1f);
         float y1 = prefs.getFloat("tap_y", -1f);
         float x2 = prefs.getFloat("tap_x2", -1f);
