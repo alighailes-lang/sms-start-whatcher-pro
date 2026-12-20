@@ -8,6 +8,7 @@ import android.os.Bundle;
 import android.telephony.SmsMessage;
 
 import java.util.LinkedHashSet;
+import java.util.Locale;
 import java.util.Set;
 
 public class SmsReceiver extends BroadcastReceiver {
@@ -85,28 +86,35 @@ public class SmsReceiver extends BroadcastReceiver {
             String normAllowed = normalizeDigits(formatAlgerianNumber(allowed));
             if (normAllowed.isEmpty()) continue;
             if (normSender.equals(normAllowed)) return true;
-
-            int minLen = Math.min(normSender.length(), normAllowed.length());
-            if (minLen >= 9) {
-                String tailA = normSender.substring(normSender.length() - 9);
-                String tailB = normAllowed.substring(normAllowed.length() - 9);
-                if (tailA.equals(tailB)) return true;
-            }
         }
         return false;
     }
 
     public static String parseCommand(String body) {
         if (body == null) return null;
-        String upper = body.trim().toUpperCase();
-        String[] tokens = upper.split("\\s+");
-        for (String token : tokens) {
-            String clean = token.replaceAll("[^A-Z]", "");
-            if ("START".equals(clean) || "DATA".equals(clean) || "WIFI".equals(clean)
-                    || "BT".equals(clean) || "LOC".equals(clean)) {
-                return clean;
-            }
+        String trimmed = body.trim();
+        if (trimmed.isEmpty()) return null;
+
+        char first = trimmed.charAt(0);
+        char last = trimmed.charAt(trimmed.length() - 1);
+        if (first == last && trimmed.length() > 2 && "#[!*".indexOf(first) >= 0) {
+            return normalizeCommand(trimmed.substring(1, trimmed.length() - 1));
         }
-        return null;
+        return normalizeCommand(trimmed);
+    }
+
+    private static String normalizeCommand(String raw) {
+        if (raw == null) return null;
+        String token = raw.trim().toUpperCase(Locale.US);
+        switch (token) {
+            case "START":
+            case "DATA":
+            case "WIFI":
+            case "BT":
+            case "LOC":
+                return token;
+            default:
+                return null;
+        }
     }
 }
