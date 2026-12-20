@@ -1,6 +1,9 @@
 package com.example.smsreceiver;
 
+import android.content.Context;
 import android.content.pm.PackageManager;
+import android.os.Handler;
+import android.os.HandlerThread;
 import android.os.IBinder;
 import android.os.ParcelFileDescriptor;
 import android.util.Log;
@@ -8,6 +11,8 @@ import android.util.Log;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 import moe.shizuku.server.IRemoteProcess;
 import moe.shizuku.server.IShizukuService;
@@ -18,6 +23,8 @@ final class ShizukuHelper {
     private static final String TAG = "ShizukuHelper";
     private static final long COMMAND_TIMEOUT_MS = 2000L;
     private static final int MAX_LOG_OUTPUT = 2048;
+
+    private static volatile boolean binderWaitDone = false;
 
     private ShizukuHelper() {
     }
@@ -57,6 +64,63 @@ final class ShizukuHelper {
             Shizuku.requestPermission(requestCode);
         } catch (Throwable t) {
             Log.i(TAG, "Shizuku permission request failed: " + t);
+        }
+    }
+
+    static boolean ensureAvailable(Context context, long timeoutMs) {
+        if (isBinderAvailable()) return true;
+
+        synchronized (ShizukuHelper.class) {
+            if (isBinderAvailable()) return true;
+            if (binderWaitDone) return false;
+            binderWaitDone = true;
+        }
+
+        if (!isShizukuClientPresent(context)) {
+            Log.i(TAG, "Binder not bound and Shizuku/Sui not detected; skipping wait");
+            return false;
+        }
+
+        Log.i(TAG, "Binder not bound yet; waiting up to " + timeoutMs + "ms for Shizuku");
+        final CountDownLatch latch = new CountDownLatch(1);
+        HandlerThread thread = new HandlerThread("shizuku-binder-wait");
+        thread.start();
+        Handler handler = new Handler(thread.getLooper());
+        Shizuku.OnBinderReceivedListener listener = () -> {
+            Log.i(TAG, "Binder received during wait");
+            latch.countDown();
+        };
+
+        try {
+            Shizuku.addBinderReceivedListenerSticky(listener, handler);
+            latch.await(timeoutMs, TimeUnit.MILLISECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } catch (Throwable t) {
+            Log.i(TAG, "Binder wait error: " + t);
+        } finally {
+            try {
+                Shizuku.removeBinderReceivedListener(listener);
+            } catch (Throwable ignored) {
+            }
+            thread.quitSafely();
+        }
+
+        boolean available = isBinderAvailable();
+        Log.i(TAG, "Binder wait finished: bound=" + available);
+        return available;
+    }
+
+    private static boolean isShizukuClientPresent(Context context) {
+        try {
+            context.getPackageManager().getPackageInfo("moe.shizuku.privileged.api", 0);
+            return true;
+        } catch (Throwable ignored) {
+        }
+        try {
+            return rikka.sui.Sui.isSui();
+        } catch (Throwable t) {
+            return false;
         }
     }
 

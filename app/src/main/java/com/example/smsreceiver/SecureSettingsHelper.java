@@ -89,6 +89,19 @@ public final class SecureSettingsHelper {
         }
     }
 
+    public static boolean setBluetoothEnabled(Context context, boolean enabled) {
+        if (ShizukuHelper.isAvailable()) {
+            if (ShizukuHelper.runShellCommand("cmd bluetooth_manager " + (enabled ? "enable" : "disable"))) {
+                return true;
+            }
+            if (ShizukuHelper.runShellCommand("svc bluetooth " + (enabled ? "enable" : "disable"))) {
+                return true;
+            }
+        }
+        Log.i(TAG, "setBluetoothEnabled(" + enabled + "): Shizuku path failed; falling back to accessibility");
+        return false;
+    }
+
     public static boolean setLocationEnabled(Context context, boolean enabled) {
         if (ShizukuHelper.isAvailable()) {
             String cmd = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S

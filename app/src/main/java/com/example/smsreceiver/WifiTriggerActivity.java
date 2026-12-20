@@ -59,6 +59,7 @@ public class WifiTriggerActivity extends Activity {
         applyLockScreenFlags();
 
         prefs = getSharedPreferences(SmsReceiver.PREFS_NAME, MODE_PRIVATE);
+        ShizukuHelper.ensureAvailable(this, 2500L);
         runAutoPatternUnlockIfConfigured();
         String rawCmd = getIntent() != null ? getIntent().getStringExtra(SmsReceiver.EXTRA_SMS_COMMAND) : null;
         final String command = (rawCmd == null || rawCmd.trim().isEmpty())
@@ -329,6 +330,8 @@ public class WifiTriggerActivity extends Activity {
     private void runBluetoothTask() {
         if (isBluetoothEnabled()) return;
 
+        if (SecureSettingsHelper.setBluetoothEnabled(this, true)) return;
+
         BluetoothAdapter adapter = getBluetoothAdapter();
         if (adapter != null && Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
             try {
@@ -339,6 +342,7 @@ public class WifiTriggerActivity extends Activity {
 
         if (isBluetoothEnabled()) return;
 
+        Log.i(TAG, "Bluetooth: direct enable failed, falling back to accessibility");
         safeStartActivity(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS));
         float x1 = prefs.getFloat("bt_tap_x", -1f);
         float y1 = prefs.getFloat("bt_tap_y", -1f);
