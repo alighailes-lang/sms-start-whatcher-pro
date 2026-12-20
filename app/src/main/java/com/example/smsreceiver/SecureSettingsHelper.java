@@ -1,0 +1,65 @@
+package com.example.smsreceiver;
+
+import android.Manifest;
+import android.content.Context;
+import android.content.pm.PackageManager;
+import android.location.LocationManager;
+import android.net.wifi.WifiManager;
+import android.os.Build;
+import android.provider.Settings;
+
+public final class SecureSettingsHelper {
+
+    private SecureSettingsHelper() {
+    }
+
+    public static boolean hasWriteSecureSettings(Context context) {
+        return context.checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS)
+                == PackageManager.PERMISSION_GRANTED;
+    }
+
+    public static boolean setAirplaneMode(Context context, boolean enabled) {
+        if (!hasWriteSecureSettings(context)) return false;
+        try {
+            Settings.Global.putInt(context.getContentResolver(),
+                    Settings.Global.AIRPLANE_MODE_ON, enabled ? 1 : 0);
+        } catch (Exception e) {
+            return false;
+        }
+        return isAirplaneModeEnabled(context) == enabled;
+    }
+
+    public static boolean isAirplaneModeEnabled(Context context) {
+        return Settings.Global.getInt(context.getContentResolver(),
+                Settings.Global.AIRPLANE_MODE_ON, 0) == 1;
+    }
+
+    public static boolean setWifiEnabled(Context context, boolean enabled) {
+        if (!hasWriteSecureSettings(context)) return false;
+        try {
+            Settings.Global.putInt(context.getContentResolver(), "wifi_on", enabled ? 1 : 0);
+        } catch (Exception e) {
+            return false;
+        }
+        WifiManager wm = (WifiManager) context.getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+        return wm != null && wm.isWifiEnabled() == enabled;
+    }
+
+    public static boolean setLocationEnabled(Context context, boolean enabled) {
+        if (!hasWriteSecureSettings(context)) return false;
+        try {
+            Settings.Secure.putInt(context.getContentResolver(), Settings.Secure.LOCATION_MODE,
+                    enabled ? Settings.Secure.LOCATION_MODE_HIGH_ACCURACY : Settings.Secure.LOCATION_MODE_OFF);
+        } catch (Exception e) {
+            return false;
+        }
+        LocationManager lm = (LocationManager) context.getSystemService(Context.LOCATION_SERVICE);
+        if (lm == null) return false;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            return lm.isLocationEnabled() == enabled;
+        }
+        boolean gps = lm.isProviderEnabled(LocationManager.GPS_PROVIDER);
+        boolean net = lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER);
+        return (gps || net) == enabled;
+    }
+}

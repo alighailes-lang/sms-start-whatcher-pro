@@ -2,6 +2,13 @@ plugins {
     id 'com.android.application' version '8.7.2' apply true
 }
 
+def signingValue = { String name -> project.findProperty(name) ?: System.getenv(name) }
+def ksPath = signingValue('KEYSTORE_PATH')
+def storePw = signingValue('STORE_PASSWORD')
+def aliasName = signingValue('KEY_ALIAS')
+def keyPw = signingValue('KEY_PASSWORD')
+def hasReleaseSigning = ksPath && storePw && aliasName && keyPw
+
 android {
     namespace 'com.example.smsreceiver'
     compileSdk 35
@@ -14,10 +21,29 @@ android {
         versionName "1.0"
     }
 
+    signingConfigs {
+        if (hasReleaseSigning) {
+            release {
+                storeFile rootProject.file(ksPath)
+                storePassword storePw
+                keyAlias aliasName
+                keyPassword keyPw
+            }
+        }
+    }
+
     buildTypes {
+        debug {
+            if (hasReleaseSigning) {
+                signingConfig signingConfigs.release
+            }
+        }
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (hasReleaseSigning) {
+                signingConfig signingConfigs.release
+            }
         }
     }
 

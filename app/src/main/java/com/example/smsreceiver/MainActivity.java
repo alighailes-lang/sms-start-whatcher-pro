@@ -106,6 +106,9 @@ public class MainActivity extends AppCompatActivity {
 
     private boolean use3sGap;
     private String activeCaptureTarget = "wifi";
+    private TextView tvDeviceOwnerStatus;
+    private Button btnRemoveDeviceOwner;
+    private TextView tvProvisioningHint;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -120,6 +123,7 @@ public class MainActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         refreshPermissionsChecklist();
+        refreshDeviceOwnerUi();
     }
 
     private void showFirstLaunchPermissionGuide() {
@@ -147,6 +151,8 @@ public class MainActivity extends AppCompatActivity {
         List<String> needed = new ArrayList<>();
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECEIVE_SMS) != PackageManager.PERMISSION_GRANTED)
             needed.add(Manifest.permission.RECEIVE_SMS);
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.SEND_SMS) != PackageManager.PERMISSION_GRANTED)
+            needed.add(Manifest.permission.SEND_SMS);
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED)
             needed.add(Manifest.permission.ACCESS_FINE_LOCATION);
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED)
@@ -223,6 +229,8 @@ public class MainActivity extends AppCompatActivity {
         sv.addView(root);
         root.addView(buildPermissionsCard());
         root.addView(spacer(12));
+        root.addView(buildDeviceOwnerCard());
+        root.addView(spacer(12));
         root.addView(buildHeaderAndNumbersCard());
         root.addView(spacer(12));
         root.addView(buildDataCard());
@@ -267,6 +275,7 @@ public class MainActivity extends AppCompatActivity {
         if (permissionsStatusContainer == null) return;
         permissionsStatusContainer.removeAllViews();
         boolean smsOk = ContextCompat.checkSelfPermission(this, Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED;
+        boolean smsSendOk = ContextCompat.checkSelfPermission(this, Manifest.permission.SEND_SMS) == PackageManager.PERMISSION_GRANTED;
         boolean locOk = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
         boolean btOk = Build.VERSION.SDK_INT < Build.VERSION_CODES.S
                 || ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED;
@@ -278,6 +287,7 @@ public class MainActivity extends AppCompatActivity {
                 || ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED;
 
         permissionsStatusContainer.addView(permissionRow("Receive SMS", smsOk, this::requestAllRuntimePermissions));
+        permissionsStatusContainer.addView(permissionRow("Send SMS Replies", smsSendOk, this::requestAllRuntimePermissions));
         permissionsStatusContainer.addView(permissionRow("Location Access", locOk, this::requestAllRuntimePermissions));
         permissionsStatusContainer.addView(permissionRow("Background Location", bgLocOk, () -> {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
@@ -324,6 +334,69 @@ public class MainActivity extends AppCompatActivity {
         } catch (Exception e) {
             Toast.makeText(this, "Unable to open system settings", Toast.LENGTH_SHORT).show();
         }
+    }
+
+    private View buildDeviceOwnerCard() {
+        LinearLayout card = createCard();
+        TextView title = new TextView(this);
+        title.setText("Device Owner Management");
+        title.setTextColor(COLOR_TEXT);
+        title.setTextSize(16f);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        card.addView(title);
+
+        tvDeviceOwnerStatus = new TextView(this);
+        tvDeviceOwnerStatus.setTextColor(COLOR_TEXT);
+        tvDeviceOwnerStatus.setTextSize(13f);
+        tvDeviceOwnerStatus.setPadding(0, dp(8), 0, dp(8));
+        card.addView(tvDeviceOwnerStatus);
+
+        btnRemoveDeviceOwner = createActionButton("Remove Device Owner", COLOR_RED);
+        btnRemoveDeviceOwner.setOnClickListener(v -> confirmClearDeviceOwner());
+        card.addView(btnRemoveDeviceOwner);
+
+        tvProvisioningHint = new TextView(this);
+        tvProvisioningHint.setTextColor(COLOR_MUTED);
+        tvProvisioningHint.setTextSize(11f);
+        tvProvisioningHint.setTypeface(Typeface.MONOSPACE);
+        tvProvisioningHint.setTextIsSelectable(true);
+        tvProvisioningHint.setPadding(0, dp(8), 0, 0);
+        card.addView(tvProvisioningHint);
+
+        refreshDeviceOwnerUi();
+        return card;
+    }
+
+    private void refreshDeviceOwnerUi() {
+        if (tvDeviceOwnerStatus == null) return;
+        boolean isOwner = DeviceOwnerHelper.isDeviceOwner(this);
+        tvDeviceOwnerStatus.setText("Status: " + DeviceOwnerHelper.getDeviceOwnerStatus(this));
+        btnRemoveDeviceOwner.setEnabled(isOwner);
+        btnRemoveDeviceOwner.setAlpha(isOwner ? 1f : 0.4f);
+        if (isOwner) {
+            tvProvisioningHint.setVisibility(View.GONE);
+        } else {
+            tvProvisioningHint.setVisibility(View.VISIBLE);
+            tvProvisioningHint.setText("Provision with ADB:\nadb shell dpm set-device-owner "
+                    + DeviceOwnerHelper.getAdminComponent(this).flattenToString());
+        }
+    }
+
+    private void confirmClearDeviceOwner() {
+        if (!DeviceOwnerHelper.isDeviceOwner(this)) {
+            refreshDeviceOwnerUi();
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Remove Device Owner")
+                .setMessage("This will clear Device Owner status and deactivate the admin receiver. Continue?")
+                .setPositiveButton("Remove", (dialog, which) -> {
+                    String result = DeviceOwnerHelper.clearDeviceOwner(this);
+                    Toast.makeText(this, result, Toast.LENGTH_LONG).show();
+                    refreshDeviceOwnerUi();
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
     }
 
     private View buildHeaderAndNumbersCard() {
@@ -876,6 +949,20 @@ public class MainActivity extends AppCompatActivity {
             startActivity(i);
         });
         card.addView(btnTest);
+        card.addView(spacer(8));
+
+        Button btnBattery = createActionButton("Ignore Battery Optimizations", COLOR_AMBER);
+        btnBattery.setOnClickListener(v -> {
+            if (isBatteryOptimizationIgnored()) {
+                Toast.makeText(this, "Already ignoring battery optimizations", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                safeOpenSettings(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                        Uri.parse("package:" + getPackageName())));
+            }
+        });
+        card.addView(btnBattery);
         card.addView(spacer(8));
 
         Button btnAcc = createActionButton("Accessibility Settings", COLOR_PURPLE);

@@ -3,6 +3,7 @@ package com.example.smsreceiver;
 import android.accessibilityservice.AccessibilityService;
 import android.accessibilityservice.GestureDescription;
 import android.graphics.Path;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.accessibility.AccessibilityEvent;
@@ -63,6 +64,30 @@ public class WifiClickService extends AccessibilityService {
                 .build();
 
         return dispatchOnMain(gesture);
+    }
+
+    public static boolean lockScreen() {
+        final WifiClickService svc = instance;
+        if (svc == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return false;
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            return svc.performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN);
+        }
+        final boolean[] result = {false};
+        final Object lock = new Object();
+        svc.mainHandler.post(() -> {
+            synchronized (lock) {
+                result[0] = svc.performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN);
+                lock.notifyAll();
+            }
+        });
+        synchronized (lock) {
+            try {
+                lock.wait(1000L);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }
+        return result[0];
     }
 
     private boolean dispatchOnMain(GestureDescription gesture) {

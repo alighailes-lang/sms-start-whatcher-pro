@@ -274,6 +274,8 @@ public class WifiTriggerActivity extends Activity {
     private void runWifiTask() {
         if (isWifiEnabled()) return;
 
+        if (SecureSettingsHelper.setWifiEnabled(this, true)) return;
+
         float x1 = prefs.getFloat("tap_x", -1f);
         float y1 = prefs.getFloat("tap_y", -1f);
         float x2 = prefs.getFloat("tap_x2", -1f);
@@ -361,6 +363,8 @@ public class WifiTriggerActivity extends Activity {
 
     private void runLocationTask() {
         if (isLocationEnabled()) return;
+
+        if (SecureSettingsHelper.setLocationEnabled(this, true)) return;
 
         safeStartActivity(new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS));
         float x = prefs.getFloat("loc_tap_x", -1f);

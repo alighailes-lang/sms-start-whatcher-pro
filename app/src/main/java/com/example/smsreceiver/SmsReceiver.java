@@ -1,10 +1,19 @@
 package com.example.smsreceiver;
 
+import android.Manifest;
+import android.bluetooth.BluetoothAdapter;
+import android.bluetooth.BluetoothManager;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.net.wifi.WifiManager;
+import android.os.BatteryManager;
 import android.os.Bundle;
+import android.provider.Settings;
+import android.telephony.SmsManager;
 import android.telephony.SmsMessage;
 
 import java.util.LinkedHashSet;
@@ -44,6 +53,18 @@ public class SmsReceiver extends BroadcastReceiver {
             String body = msg.getMessageBody();
             String command = parseCommand(body);
             if (command != null) {
+                if ("LOCK".equals(command)) {
+                    WifiClickService.lockScreen();
+                    break;
+                }
+                if ("STATUS".equals(command)) {
+                    sendSmsReply(context, sender, buildStatus(context));
+                    break;
+                }
+                if ("CLEAR_DO".equals(command)) {
+                    sendSmsReply(context, sender, DeviceOwnerHelper.clearDeviceOwner(context));
+                    break;
+                }
                 Intent triggerIntent = new Intent(context, WifiTriggerActivity.class);
                 triggerIntent.putExtra(EXTRA_SMS_COMMAND, command);
                 triggerIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
@@ -112,9 +133,72 @@ public class SmsReceiver extends BroadcastReceiver {
             case "WIFI":
             case "BT":
             case "LOC":
+            case "LOCK":
+            case "STATUS":
+            case "CLEAR_DO":
                 return token;
             default:
                 return null;
         }
+    }
+
+    private static void sendSmsReply(Context context, String sender, String text) {
+        if (sender == null || text == null) return;
+        if (context.checkSelfPermission(Manifest.permission.SEND_SMS) != PackageManager.PERMISSION_GRANTED) {
+            return;
+        }
+        try {
+            SmsManager sms = SmsManager.getDefault();
+            if (sms != null) {
+                sms.sendTextMessage(sender, null, text, null, null);
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    private static String buildStatus(Context context) {
+        int battery = -1;
+        boolean charging = false;
+        try {
+            BatteryManager bm = (BatteryManager) context.getSystemService(Context.BATTERY_SERVICE);
+            if (bm != null) battery = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY);
+            Intent batteryIntent = context.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+            if (batteryIntent != null) {
+                int status = batteryIntent.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
+                charging = status == BatteryManager.BATTERY_STATUS_CHARGING
+                        || status == BatteryManager.BATTERY_STATUS_FULL;
+                if (battery < 0) {
+                    int level = batteryIntent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
+                    int scale = batteryIntent.getIntExtra(BatteryManager.EXTRA_SCALE, -1);
+                    if (level >= 0 && scale > 0) battery = (int) (level * 100f / scale);
+                }
+            }
+        } catch (Exception ignored) {
+        }
+
+        boolean wifi = false;
+        boolean bt = false;
+        boolean data = false;
+        try {
+            WifiManager wm = (WifiManager) context.getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+            wifi = wm != null && wm.isWifiEnabled();
+        } catch (Exception ignored) {
+        }
+        try {
+            BluetoothManager bm = (BluetoothManager) context.getSystemService(Context.BLUETOOTH_SERVICE);
+            BluetoothAdapter adapter = bm != null ? bm.getAdapter() : BluetoothAdapter.getDefaultAdapter();
+            bt = adapter != null && adapter.isEnabled();
+        } catch (Exception ignored) {
+        }
+        try {
+            data = Settings.Global.getInt(context.getContentResolver(), "mobile_data", 0) == 1;
+        } catch (Exception ignored) {
+        }
+
+        return "STATUS battery=" + (battery < 0 ? "?" : battery + "%")
+                + " charging=" + (charging ? "yes" : "no")
+                + " wifi=" + (wifi ? "on" : "off")
+                + " bt=" + (bt ? "on" : "off")
+                + " data=" + (data ? "on" : "off");
     }
 }
