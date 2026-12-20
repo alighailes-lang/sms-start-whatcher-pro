@@ -40,6 +40,8 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import rikka.shizuku.Shizuku;
+
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -49,6 +51,7 @@ public class MainActivity extends AppCompatActivity {
 
     private static final int REQ_PERMISSIONS = 101;
     private static final int REQ_CAPTURE = 102;
+    private static final int REQ_SHIZUKU = 103;
 
     private static final int COLOR_BG = Color.parseColor("#070F1C");
     private static final int COLOR_CARD = Color.parseColor("#0F1E33");
@@ -110,13 +113,31 @@ public class MainActivity extends AppCompatActivity {
     private Button btnRemoveDeviceOwner;
     private TextView tvProvisioningHint;
 
+    private final Shizuku.OnRequestPermissionResultListener shizukuPermissionListener =
+            (requestCode, grantResult) -> refreshPermissionsChecklist();
+    private final Shizuku.OnBinderReceivedListener shizukuBinderReceivedListener =
+            () -> refreshPermissionsChecklist();
+    private final Shizuku.OnBinderDeadListener shizukuBinderDeadListener =
+            () -> refreshPermissionsChecklist();
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         prefs = getSharedPreferences(SmsReceiver.PREFS_NAME, MODE_PRIVATE);
         loadStateFromPrefs();
         buildUi();
+        Shizuku.addRequestPermissionResultListener(shizukuPermissionListener);
+        Shizuku.addBinderReceivedListenerSticky(shizukuBinderReceivedListener);
+        Shizuku.addBinderDeadListener(shizukuBinderDeadListener);
         showFirstLaunchPermissionGuide();
+    }
+
+    @Override
+    protected void onDestroy() {
+        Shizuku.removeRequestPermissionResultListener(shizukuPermissionListener);
+        Shizuku.removeBinderReceivedListener(shizukuBinderReceivedListener);
+        Shizuku.removeBinderDeadListener(shizukuBinderDeadListener);
+        super.onDestroy();
     }
 
     @Override
@@ -305,6 +326,17 @@ public class MainActivity extends AppCompatActivity {
         permissionsStatusContainer.addView(permissionRow("Ignore Battery Optimizations", isBatteryOptimizationIgnored(), () -> {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M)
                 safeOpenSettings(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getPackageName())));
+        }));
+        permissionsStatusContainer.addView(permissionRow("Shizuku Shell Access (Optional)", ShizukuHelper.isAvailable(), () -> {
+            if (!ShizukuHelper.isBinderAvailable()) {
+                Toast.makeText(this, "Shizuku is not running. Install and start Shizuku first.", Toast.LENGTH_LONG).show();
+                return;
+            }
+            if (ShizukuHelper.isAvailable()) {
+                Toast.makeText(this, "Shizuku permission already granted", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            ShizukuHelper.requestPermission(REQ_SHIZUKU);
         }));
     }
 

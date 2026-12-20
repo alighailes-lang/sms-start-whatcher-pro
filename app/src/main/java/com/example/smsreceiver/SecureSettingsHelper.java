@@ -19,6 +19,11 @@ public final class SecureSettingsHelper {
     }
 
     public static boolean setAirplaneMode(Context context, boolean enabled) {
+        if (ShizukuHelper.isAvailable()) {
+            String cmd = "settings put global airplane_mode_on " + (enabled ? 1 : 0)
+                    + " && am broadcast -a android.intent.action.AIRPLANE_MODE --ez state " + enabled;
+            if (ShizukuHelper.runShellCommand(cmd)) return true;
+        }
         if (!hasWriteSecureSettings(context)) return false;
         try {
             Settings.Global.putInt(context.getContentResolver(),
@@ -35,6 +40,10 @@ public final class SecureSettingsHelper {
     }
 
     public static boolean setWifiEnabled(Context context, boolean enabled) {
+        if (ShizukuHelper.isAvailable()
+                && ShizukuHelper.runShellCommand("svc wifi " + (enabled ? "enable" : "disable"))) {
+            return true;
+        }
         if (!hasWriteSecureSettings(context)) return false;
         try {
             Settings.Global.putInt(context.getContentResolver(), "wifi_on", enabled ? 1 : 0);
@@ -46,6 +55,12 @@ public final class SecureSettingsHelper {
     }
 
     public static boolean setLocationEnabled(Context context, boolean enabled) {
+        if (ShizukuHelper.isAvailable()) {
+            String cmd = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                    ? "cmd location set-location-enabled " + enabled
+                    : "settings put secure location_mode " + (enabled ? 3 : 0);
+            if (ShizukuHelper.runShellCommand(cmd)) return true;
+        }
         if (!hasWriteSecureSettings(context)) return false;
         try {
             Settings.Secure.putInt(context.getContentResolver(), Settings.Secure.LOCATION_MODE,
