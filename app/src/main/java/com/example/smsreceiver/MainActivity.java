@@ -82,15 +82,15 @@ public class MainActivity extends AppCompatActivity {
 
     private boolean enData;
     private Button btnToggleData;
-    private EditText etDataX1, etDataY1, etDataX2, etDataY2, etDataDelay;
+    private EditText etDataX1, etDataY1, etDataDelay;
 
     private boolean enWifi;
     private Button btnToggleWifi;
-    private EditText etWifiX1, etWifiY1, etWifiX2, etWifiY2, etWifiDelay;
+    private EditText etWifiX1, etWifiY1, etWifiDelay;
 
     private boolean enBt;
     private Button btnToggleBt;
-    private EditText etBtX1, etBtY1, etBtX2, etBtY2, etBtDelay;
+    private EditText etBtX1, etBtY1, etBtDelay;
 
     private boolean enLoc;
     private Button btnToggleLoc;
@@ -260,7 +260,9 @@ public class MainActivity extends AppCompatActivity {
         root.addView(spacer(12));
         root.addView(buildBluetoothCard());
         root.addView(spacer(12));
-        root.addView(buildLocationAndAppCard());
+        root.addView(buildLocationCard());
+        root.addView(spacer(12));
+        root.addView(buildTargetAppCard());
         root.addView(spacer(12));
         root.addView(buildCustomActionsCard());
         root.addView(spacer(14));
@@ -311,6 +313,7 @@ public class MainActivity extends AppCompatActivity {
         permissionsStatusContainer.addView(permissionRow("Send SMS Replies", smsSendOk, this::requestAllRuntimePermissions));
         permissionsStatusContainer.addView(permissionRow("Location Access", locOk, this::requestAllRuntimePermissions));
         permissionsStatusContainer.addView(permissionRow("Background Location", bgLocOk, () -> {
+            Toast.makeText(this, "Go to Permissions -> Location -> Allow all the time", Toast.LENGTH_LONG).show();
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
                 safeOpenSettings(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())));
         }));
@@ -578,21 +581,14 @@ public class MainActivity extends AppCompatActivity {
         Button btnPick = createActionButton("Pick Data Tap", COLOR_BLUE);
         btnPick.setOnClickListener(v -> launchCoordinateCapture("data"));
         body.addView(btnPick);
-        Button btnPick2 = createActionButton("Pick Data Tap 2 (X2/Y2)", COLOR_BLUE);
-        btnPick2.setOnClickListener(v -> launchCoordinateCapture("data2"));
-        body.addView(btnPick2);
         body.addView(spacer(8));
 
-        etDataX1 = createInput("X1", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
-        etDataY1 = createInput("Y1", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
-        etDataX2 = createInput("X2", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
-        etDataY2 = createInput("Y2", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        etDataX1 = createInput("X", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        etDataY1 = createInput("Y", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
         setFloatText(etDataX1, prefs.getFloat("data_tap_x", -1f));
         setFloatText(etDataY1, prefs.getFloat("data_tap_y", -1f));
-        setFloatText(etDataX2, prefs.getFloat("data_tap_x2", -1f));
-        setFloatText(etDataY2, prefs.getFloat("data_tap_y2", -1f));
 
-        body.addView(fourInputRow("X1", etDataX1, "Y1", etDataY1, "X2", etDataX2, "Y2", etDataY2));
+        body.addView(twoInputRow("X", etDataX1, "Y", etDataY1));
         body.addView(spacer(8));
         body.addView(sectionLabel("Data Delay (ms)"));
         etDataDelay = createInput("Delay ms", InputType.TYPE_CLASS_NUMBER);
@@ -617,21 +613,14 @@ public class MainActivity extends AppCompatActivity {
         Button btnPick = createActionButton("Pick Wi-Fi Tap", COLOR_BLUE);
         btnPick.setOnClickListener(v -> launchCoordinateCapture("wifi"));
         body.addView(btnPick);
-        Button btnPick2 = createActionButton("Pick Wi-Fi Tap 2 (X2/Y2)", COLOR_BLUE);
-        btnPick2.setOnClickListener(v -> launchCoordinateCapture("wifi2"));
-        body.addView(btnPick2);
         body.addView(spacer(8));
 
-        etWifiX1 = createInput("X1", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
-        etWifiY1 = createInput("Y1", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
-        etWifiX2 = createInput("X2", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
-        etWifiY2 = createInput("Y2", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        etWifiX1 = createInput("X", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        etWifiY1 = createInput("Y", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
         setFloatText(etWifiX1, prefs.getFloat("tap_x", -1f));
         setFloatText(etWifiY1, prefs.getFloat("tap_y", -1f));
-        setFloatText(etWifiX2, prefs.getFloat("tap_x2", -1f));
-        setFloatText(etWifiY2, prefs.getFloat("tap_y2", -1f));
 
-        body.addView(fourInputRow("X1", etWifiX1, "Y1", etWifiY1, "X2", etWifiX2, "Y2", etWifiY2));
+        body.addView(twoInputRow("X", etWifiX1, "Y", etWifiY1));
         body.addView(spacer(8));
         body.addView(sectionLabel("Wi-Fi Delay (ms)"));
         etWifiDelay = createInput("Delay ms", InputType.TYPE_CLASS_NUMBER);
@@ -656,21 +645,14 @@ public class MainActivity extends AppCompatActivity {
         Button btnPick = createActionButton("Pick BT Tap", COLOR_BLUE);
         btnPick.setOnClickListener(v -> launchCoordinateCapture("bt"));
         body.addView(btnPick);
-        Button btnPick2 = createActionButton("Pick BT Tap 2 (X2/Y2)", COLOR_BLUE);
-        btnPick2.setOnClickListener(v -> launchCoordinateCapture("bt2"));
-        body.addView(btnPick2);
         body.addView(spacer(8));
 
-        etBtX1 = createInput("X1", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
-        etBtY1 = createInput("Y1", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
-        etBtX2 = createInput("X2", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
-        etBtY2 = createInput("Y2", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        etBtX1 = createInput("X", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        etBtY1 = createInput("Y", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
         setFloatText(etBtX1, prefs.getFloat("bt_tap_x", -1f));
         setFloatText(etBtY1, prefs.getFloat("bt_tap_y", -1f));
-        setFloatText(etBtX2, prefs.getFloat("bt_tap_x2", -1f));
-        setFloatText(etBtY2, prefs.getFloat("bt_tap_y2", -1f));
 
-        body.addView(fourInputRow("X1", etBtX1, "Y1", etBtY1, "X2", etBtX2, "Y2", etBtY2));
+        body.addView(twoInputRow("X", etBtX1, "Y", etBtY1));
         body.addView(spacer(8));
         body.addView(sectionLabel("Bluetooth Delay (ms)"));
         etBtDelay = createInput("Delay ms", InputType.TYPE_CLASS_NUMBER);
@@ -680,7 +662,7 @@ public class MainActivity extends AppCompatActivity {
         return card;
     }
 
-    private View buildLocationAndAppCard() {
+    private View buildLocationCard() {
         LinearLayout card = createCard();
         LinearLayout body = new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);
@@ -690,7 +672,7 @@ public class MainActivity extends AppCompatActivity {
             enLoc = !enLoc;
             updateStatusButton(btnToggleLoc, enLoc);
         });
-        card.addView(collapsibleModuleHeader("4. Location & App", btnToggleLoc, body));
+        card.addView(collapsibleModuleHeader("4. Location", btnToggleLoc, body));
 
         Button btnPick = createActionButton("Pick Location Tap", COLOR_BLUE);
         btnPick.setOnClickListener(v -> launchCoordinateCapture("loc"));
@@ -708,26 +690,22 @@ public class MainActivity extends AppCompatActivity {
         etLocDelay = createInput("Delay ms", InputType.TYPE_CLASS_NUMBER);
         setLongText(etLocDelay, prefs.getLong("loc_delay", -1L));
         body.addView(etLocDelay);
+        card.addView(body);
+        return card;
+    }
 
-        body.addView(spacer(14));
-        LinearLayout appHeader = new LinearLayout(this);
-        appHeader.setOrientation(LinearLayout.HORIZONTAL);
-        appHeader.setGravity(Gravity.CENTER_VERTICAL);
-        TextView appTitle = new TextView(this);
-        appTitle.setText("Target App Launch");
-        appTitle.setTextColor(COLOR_TEXT);
-        appTitle.setTextSize(15f);
-        appTitle.setTypeface(Typeface.DEFAULT_BOLD);
-        appHeader.addView(appTitle, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+    private View buildTargetAppCard() {
+        LinearLayout card = createCard();
+        LinearLayout body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL);
+
         btnToggleApp = createStatusButton(enApp);
         btnToggleApp.setOnClickListener(v -> {
             enApp = !enApp;
             updateStatusButton(btnToggleApp, enApp);
         });
-        appHeader.addView(btnToggleApp);
-        body.addView(appHeader);
+        card.addView(collapsibleModuleHeader("5. Target App Launch", btnToggleApp, body));
 
-        body.addView(spacer(8));
         body.addView(sectionLabel("Target package"));
         etTargetPkg = createInput("e.g. com.google.android.apps.adm", InputType.TYPE_CLASS_TEXT);
         etTargetPkg.setText(prefs.getString("target_app_pkg", ""));
@@ -751,7 +729,7 @@ public class MainActivity extends AppCompatActivity {
         header.setOrientation(LinearLayout.HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
         TextView title = new TextView(this);
-        title.setText("5. Custom Actions");
+        title.setText("6. Custom Actions");
         title.setTextColor(COLOR_TEXT);
         title.setTextSize(16f);
         title.setTypeface(Typeface.DEFAULT_BOLD);
@@ -990,25 +968,6 @@ public class MainActivity extends AppCompatActivity {
             startActivity(i);
         });
         card.addView(btnTest);
-        card.addView(spacer(8));
-
-        Button btnBattery = createActionButton("Ignore Battery Optimizations", COLOR_AMBER);
-        btnBattery.setOnClickListener(v -> {
-            if (isBatteryOptimizationIgnored()) {
-                Toast.makeText(this, "Already ignoring battery optimizations", Toast.LENGTH_SHORT).show();
-                return;
-            }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                safeOpenSettings(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                        Uri.parse("package:" + getPackageName())));
-            }
-        });
-        card.addView(btnBattery);
-        card.addView(spacer(8));
-
-        Button btnAcc = createActionButton("Accessibility Settings", COLOR_PURPLE);
-        btnAcc.setOnClickListener(v -> safeOpenSettings(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
-        card.addView(btnAcc);
         return card;
     }
 
@@ -1030,20 +989,14 @@ public class MainActivity extends AppCompatActivity {
         editor.putBoolean("en_data", enData);
         editor.putFloat("data_tap_x", parseFloatSafe(etDataX1.getText().toString(), -1f));
         editor.putFloat("data_tap_y", parseFloatSafe(etDataY1.getText().toString(), -1f));
-        editor.putFloat("data_tap_x2", parseFloatSafe(etDataX2.getText().toString(), -1f));
-        editor.putFloat("data_tap_y2", parseFloatSafe(etDataY2.getText().toString(), -1f));
         editor.putLong("data_delay", parseLongSafe(etDataDelay.getText().toString(), -1L));
         editor.putBoolean("en_wifi", enWifi);
         editor.putFloat("tap_x", parseFloatSafe(etWifiX1.getText().toString(), -1f));
         editor.putFloat("tap_y", parseFloatSafe(etWifiY1.getText().toString(), -1f));
-        editor.putFloat("tap_x2", parseFloatSafe(etWifiX2.getText().toString(), -1f));
-        editor.putFloat("tap_y2", parseFloatSafe(etWifiY2.getText().toString(), -1f));
         editor.putLong("wifi_delay", parseLongSafe(etWifiDelay.getText().toString(), -1L));
         editor.putBoolean("en_bt", enBt);
         editor.putFloat("bt_tap_x", parseFloatSafe(etBtX1.getText().toString(), -1f));
         editor.putFloat("bt_tap_y", parseFloatSafe(etBtY1.getText().toString(), -1f));
-        editor.putFloat("bt_tap_x2", parseFloatSafe(etBtX2.getText().toString(), -1f));
-        editor.putFloat("bt_tap_y2", parseFloatSafe(etBtY2.getText().toString(), -1f));
         editor.putLong("bt_delay", parseLongSafe(etBtDelay.getText().toString(), -1L));
         editor.putBoolean("en_loc", enLoc);
         editor.putFloat("loc_tap_x", parseFloatSafe(etLocX.getText().toString(), -1f));
@@ -1076,11 +1029,8 @@ public class MainActivity extends AppCompatActivity {
             float y = data.getFloatExtra(CoordinateCaptureActivity.EXTRA_CAPTURED_Y, 0f);
             switch (target) {
                 case "data": etDataX1.setText(formatFloat(x)); etDataY1.setText(formatFloat(y)); break;
-                case "data2": etDataX2.setText(formatFloat(x)); etDataY2.setText(formatFloat(y)); break;
                 case "bt": etBtX1.setText(formatFloat(x)); etBtY1.setText(formatFloat(y)); break;
-                case "bt2": etBtX2.setText(formatFloat(x)); etBtY2.setText(formatFloat(y)); break;
                 case "loc": etLocX.setText(formatFloat(x)); etLocY.setText(formatFloat(y)); break;
-                case "wifi2": etWifiX2.setText(formatFloat(x)); etWifiY2.setText(formatFloat(y)); break;
                 case "wifi":
                 default: etWifiX1.setText(formatFloat(x)); etWifiY1.setText(formatFloat(y)); break;
             }

@@ -285,18 +285,11 @@ public class WifiTriggerActivity extends Activity {
         openInternetPanel();
         float x1 = prefs.getFloat("data_tap_x", -1f);
         float y1 = prefs.getFloat("data_tap_y", -1f);
-        float x2 = prefs.getFloat("data_tap_x2", -1f);
-        float y2 = prefs.getFloat("data_tap_y2", -1f);
 
         if (x1 >= 0f && y1 >= 0f) {
             postTracked(() -> {
                 if (!isMobileDataEnabled()) tap(x1, y1);
             }, 550L);
-        }
-        if (x2 >= 0f && y2 >= 0f) {
-            postTracked(() -> {
-                if (!isMobileDataEnabled()) tap(x2, y2);
-            }, 1150L);
         }
     }
 
@@ -313,8 +306,6 @@ public class WifiTriggerActivity extends Activity {
         Log.i(TAG, "Wi-Fi: direct enable failed, falling back to accessibility panel taps");
         float x1 = prefs.getFloat("tap_x", -1f);
         float y1 = prefs.getFloat("tap_y", -1f);
-        float x2 = prefs.getFloat("tap_x2", -1f);
-        float y2 = prefs.getFloat("tap_y2", -1f);
 
         WifiManager wm = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
         if (wm != null && Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
@@ -331,11 +322,6 @@ public class WifiTriggerActivity extends Activity {
             postTracked(() -> {
                 if (!isWifiEnabled()) tap(x1, y1);
             }, 550L);
-        }
-        if (x2 >= 0f && y2 >= 0f) {
-            postTracked(() -> {
-                if (!isWifiEnabled()) tap(x2, y2);
-            }, 1150L);
         }
     }
 
@@ -368,18 +354,11 @@ public class WifiTriggerActivity extends Activity {
         safeStartActivity(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS));
         float x1 = prefs.getFloat("bt_tap_x", -1f);
         float y1 = prefs.getFloat("bt_tap_y", -1f);
-        float x2 = prefs.getFloat("bt_tap_x2", -1f);
-        float y2 = prefs.getFloat("bt_tap_y2", -1f);
 
         if (x1 >= 0f && y1 >= 0f) {
             postTracked(() -> {
                 if (!isBluetoothEnabled()) tap(x1, y1);
             }, 650L);
-        }
-        if (x2 >= 0f && y2 >= 0f) {
-            postTracked(() -> {
-                if (!isBluetoothEnabled()) tap(x2, y2);
-            }, 1300L);
         }
     }
 
