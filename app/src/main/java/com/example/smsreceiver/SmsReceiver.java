@@ -11,6 +11,7 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.net.wifi.WifiManager;
 import android.os.BatteryManager;
+import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.telephony.SmsManager;
@@ -161,11 +162,17 @@ public class SmsReceiver extends BroadcastReceiver {
             return;
         }
         try {
-            SmsManager sms = SmsManager.getDefault();
+            SmsManager sms;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                sms = context.getSystemService(SmsManager.class);
+            } else {
+                sms = SmsManager.getDefault();
+            }
             if (sms != null) {
                 sms.sendTextMessage(sender, null, text, null, null);
             }
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            Log.i(TAG, "SMS reply failed: " + e);
         }
     }
 

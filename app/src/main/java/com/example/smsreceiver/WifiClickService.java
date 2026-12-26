@@ -72,43 +72,16 @@ public class WifiClickService extends AccessibilityService {
         if (Looper.myLooper() == Looper.getMainLooper()) {
             return svc.performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN);
         }
-        final boolean[] result = {false};
-        final Object lock = new Object();
-        svc.mainHandler.post(() -> {
-            synchronized (lock) {
-                result[0] = svc.performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN);
-                lock.notifyAll();
-            }
-        });
-        synchronized (lock) {
-            try {
-                lock.wait(1000L);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-            }
-        }
-        return result[0];
+        svc.mainHandler.post(() -> svc.performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN));
+        return true;
     }
 
     private boolean dispatchOnMain(GestureDescription gesture) {
         if (Looper.myLooper() == Looper.getMainLooper()) {
             return dispatchGesture(gesture, null, null);
         }
-        final boolean[] dispatched = {false};
-        final Object lock = new Object();
-        mainHandler.post(() -> {
-            synchronized (lock) {
-                dispatched[0] = dispatchGesture(gesture, null, null);
-                lock.notify();
-            }
-        });
-        synchronized (lock) {
-            try {
-                lock.wait(1000L);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-            }
-        }
-        return dispatched[0];
+        if (instance == null) return false;
+        mainHandler.post(() -> dispatchGesture(gesture, null, null));
+        return true;
     }
 }

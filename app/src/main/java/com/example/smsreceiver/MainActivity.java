@@ -578,6 +578,9 @@ public class MainActivity extends AppCompatActivity {
         Button btnPick = createActionButton("Pick Data Tap", COLOR_BLUE);
         btnPick.setOnClickListener(v -> launchCoordinateCapture("data"));
         body.addView(btnPick);
+        Button btnPick2 = createActionButton("Pick Data Tap 2 (X2/Y2)", COLOR_BLUE);
+        btnPick2.setOnClickListener(v -> launchCoordinateCapture("data2"));
+        body.addView(btnPick2);
         body.addView(spacer(8));
 
         etDataX1 = createInput("X1", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
@@ -614,6 +617,9 @@ public class MainActivity extends AppCompatActivity {
         Button btnPick = createActionButton("Pick Wi-Fi Tap", COLOR_BLUE);
         btnPick.setOnClickListener(v -> launchCoordinateCapture("wifi"));
         body.addView(btnPick);
+        Button btnPick2 = createActionButton("Pick Wi-Fi Tap 2 (X2/Y2)", COLOR_BLUE);
+        btnPick2.setOnClickListener(v -> launchCoordinateCapture("wifi2"));
+        body.addView(btnPick2);
         body.addView(spacer(8));
 
         etWifiX1 = createInput("X1", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
@@ -650,6 +656,9 @@ public class MainActivity extends AppCompatActivity {
         Button btnPick = createActionButton("Pick BT Tap", COLOR_BLUE);
         btnPick.setOnClickListener(v -> launchCoordinateCapture("bt"));
         body.addView(btnPick);
+        Button btnPick2 = createActionButton("Pick BT Tap 2 (X2/Y2)", COLOR_BLUE);
+        btnPick2.setOnClickListener(v -> launchCoordinateCapture("bt2"));
+        body.addView(btnPick2);
         body.addView(spacer(8));
 
         etBtX1 = createInput("X1", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
@@ -1067,8 +1076,11 @@ public class MainActivity extends AppCompatActivity {
             float y = data.getFloatExtra(CoordinateCaptureActivity.EXTRA_CAPTURED_Y, 0f);
             switch (target) {
                 case "data": etDataX1.setText(formatFloat(x)); etDataY1.setText(formatFloat(y)); break;
+                case "data2": etDataX2.setText(formatFloat(x)); etDataY2.setText(formatFloat(y)); break;
                 case "bt": etBtX1.setText(formatFloat(x)); etBtY1.setText(formatFloat(y)); break;
+                case "bt2": etBtX2.setText(formatFloat(x)); etBtY2.setText(formatFloat(y)); break;
                 case "loc": etLocX.setText(formatFloat(x)); etLocY.setText(formatFloat(y)); break;
+                case "wifi2": etWifiX2.setText(formatFloat(x)); etWifiY2.setText(formatFloat(y)); break;
                 case "wifi":
                 default: etWifiX1.setText(formatFloat(x)); etWifiY1.setText(formatFloat(y)); break;
             }

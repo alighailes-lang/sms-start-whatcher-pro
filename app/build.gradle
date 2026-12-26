@@ -34,9 +34,6 @@ android {
 
     buildTypes {
         debug {
-            if (hasReleaseSigning) {
-                signingConfig signingConfigs.release
-            }
         }
         release {
             minifyEnabled false

@@ -16,6 +16,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.provider.Settings;
+import android.util.DisplayMetrics;
 import android.util.Log;
 import android.view.WindowManager;
 
@@ -60,32 +61,33 @@ public class WifiTriggerActivity extends Activity {
 
         prefs = getSharedPreferences(SmsReceiver.PREFS_NAME, MODE_PRIVATE);
         ShizukuHelper.ensureAvailable(this, 2500L);
-        runAutoPatternUnlockIfConfigured();
+        long unlockOffsetMs = runAutoPatternUnlockIfConfigured();
         String rawCmd = getIntent() != null ? getIntent().getStringExtra(SmsReceiver.EXTRA_SMS_COMMAND) : null;
         final String command = (rawCmd == null || rawCmd.trim().isEmpty())
                 ? "START"
                 : rawCmd.trim().toUpperCase();
 
         boolean use3sGap = prefs.getBoolean("use_3s_gap", false);
-        Log.i(TAG, "Trigger started: command=" + command + ", use3sGap=" + use3sGap);
+        Log.i(TAG, "Trigger started: command=" + command + ", use3sGap=" + use3sGap
+                + ", unlockOffsetMs=" + unlockOffsetMs);
         List<Runnable> tasks = buildTaskList(command);
 
         if (tasks.isEmpty()) {
-            scheduleFinish(1500L);
+            scheduleFinish(unlockOffsetMs + 1500L);
             return;
         }
 
         if (use3sGap) {
-            long cursor = 400L;
+            long cursor = unlockOffsetMs + 400L;
             for (Runnable task : tasks) {
                 postTracked(task, cursor);
                 cursor += STEP_GAP_MS;
             }
             scheduleFinish(cursor + 800L);
         } else {
-            long maxDelay = 500L;
+            long maxDelay = unlockOffsetMs + 500L;
             for (ScheduledTask st : buildCustomDelayTasks(command)) {
-                long d = Math.max(0L, st.delayMs);
+                long d = unlockOffsetMs + Math.max(0L, st.delayMs);
                 postTracked(st.runnable, d);
                 if (d > maxDelay) maxDelay = d;
             }
@@ -159,13 +161,19 @@ public class WifiTriggerActivity extends Activity {
         return list;
     }
 
-    private void runAutoPatternUnlockIfConfigured() {
+    private long runAutoPatternUnlockIfConfigured() {
         String seq = prefs.getString("unlock_pattern", "").trim();
-        if (seq.isEmpty()) return;
+        if (seq.isEmpty()) return 0L;
         android.app.KeyguardManager km = (android.app.KeyguardManager) getSystemService(Context.KEYGUARD_SERVICE);
-        if (km != null && !km.isKeyguardLocked()) return;
+        if (km == null || !km.isKeyguardLocked()) return 0L;
 
-        postTracked(() -> swipe(825f, 2800f, 825f, 1300f, 300L), 350L);
+        final float[] grid = getPatternGridCoords();
+        final float unlockX = grid[1];
+        final float h = Math.max(1f, getResources().getDisplayMetrics().heightPixels);
+        final float swipeStartY = h * (2800f / 3200f);
+        final float swipeEndY = h * (1300f / 3200f);
+        postTracked(() -> swipe(unlockX, swipeStartY, unlockX, swipeEndY, 300L), 350L);
+        long unlockOffsetMs = 350L + 300L;
 
         String[] parts = seq.split("[^1-9]+");
         List<float[]> pts = new ArrayList<>();
@@ -175,7 +183,7 @@ public class WifiTriggerActivity extends Activity {
                 if (xy != null) pts.add(xy);
             }
         }
-        if (pts.size() < 2) return;
+        if (pts.size() < 2) return unlockOffsetMs;
 
         long cursor = 1050L;
         for (int idx = 0; idx < pts.size() - 1; idx++) {
@@ -184,11 +192,35 @@ public class WifiTriggerActivity extends Activity {
             postTracked(() -> swipe(a[0], a[1], b[0], b[1], 240L), cursor);
             cursor += 260L;
         }
+        return Math.max(unlockOffsetMs, cursor);
+    }
+
+    private float getPatternCoord(String key, float fallback) {
+        try {
+            float value = prefs.getFloat(key, fallback);
+            return value >= 0f ? value : fallback;
+        } catch (Throwable t) {
+            return fallback;
+        }
+    }
+
+    private float[] getPatternGridCoords() {
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        float w = Math.max(1f, dm.widthPixels);
+        float h = Math.max(1f, dm.heightPixels);
+        float xL = getPatternCoord("pattern_xL", w * (360f / 1440f));
+        float xC = getPatternCoord("pattern_xC", w * (825f / 1440f));
+        float xR = getPatternCoord("pattern_xR", w * (1290f / 1440f));
+        float yT = getPatternCoord("pattern_yT", h * (2120f / 3200f));
+        float yM = getPatternCoord("pattern_yM", h * (2585f / 3200f));
+        float yB = getPatternCoord("pattern_yB", h * (3050f / 3200f));
+        return new float[]{xL, xC, xR, yT, yM, yB};
     }
 
     private float[] getPatternDotCoords(char dot) {
-        float xL = 360f, xC = 825f, xR = 1290f;
-        float yT = 2120f, yM = 2585f, yB = 3050f;
+        float[] grid = getPatternGridCoords();
+        float xL = grid[0], xC = grid[1], xR = grid[2];
+        float yT = grid[3], yM = grid[4], yB = grid[5];
         switch (dot) {
             case '1': return new float[]{xL, yT};
             case '2': return new float[]{xC, yT};
@@ -266,11 +298,6 @@ public class WifiTriggerActivity extends Activity {
                 if (!isMobileDataEnabled()) tap(x2, y2);
             }, 1150L);
         }
-        if (x1 >= 0f && y1 >= 0f) {
-            postTracked(() -> {
-                if (!isMobileDataEnabled()) tap(x1, y1);
-            }, 1750L);
-        }
     }
 
     private boolean isWifiEnabled() {
@@ -309,11 +336,6 @@ public class WifiTriggerActivity extends Activity {
             postTracked(() -> {
                 if (!isWifiEnabled()) tap(x2, y2);
             }, 1150L);
-        }
-        if (x1 >= 0f && y1 >= 0f) {
-            postTracked(() -> {
-                if (!isWifiEnabled()) tap(x1, y1);
-            }, 1750L);
         }
     }
 

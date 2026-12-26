@@ -83,13 +83,25 @@ public class CoordinateCaptureActivity extends Activity {
                 editor.putFloat("data_tap_x", x);
                 editor.putFloat("data_tap_y", y);
                 break;
+            case "data2":
+                editor.putFloat("data_tap_x2", x);
+                editor.putFloat("data_tap_y2", y);
+                break;
             case "bt":
                 editor.putFloat("bt_tap_x", x);
                 editor.putFloat("bt_tap_y", y);
                 break;
+            case "bt2":
+                editor.putFloat("bt_tap_x2", x);
+                editor.putFloat("bt_tap_y2", y);
+                break;
             case "loc":
                 editor.putFloat("loc_tap_x", x);
                 editor.putFloat("loc_tap_y", y);
+                break;
+            case "wifi2":
+                editor.putFloat("tap_x2", x);
+                editor.putFloat("tap_y2", y);
                 break;
             case "wifi":
             default:

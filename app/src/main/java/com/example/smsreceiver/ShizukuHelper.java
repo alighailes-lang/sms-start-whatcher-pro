@@ -6,6 +6,7 @@ import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.IBinder;
 import android.os.ParcelFileDescriptor;
+import android.os.SystemClock;
 import android.util.Log;
 
 import java.io.ByteArrayOutputStream;
@@ -22,9 +23,10 @@ final class ShizukuHelper {
 
     private static final String TAG = "ShizukuHelper";
     private static final long COMMAND_TIMEOUT_MS = 2000L;
+    private static final long BINDER_WAIT_COOLDOWN_MS = 5000L;
     private static final int MAX_LOG_OUTPUT = 2048;
 
-    private static volatile boolean binderWaitDone = false;
+    private static volatile long lastBinderWaitElapsedMs = -BINDER_WAIT_COOLDOWN_MS;
 
     private ShizukuHelper() {
     }
@@ -70,10 +72,11 @@ final class ShizukuHelper {
     static boolean ensureAvailable(Context context, long timeoutMs) {
         if (isBinderAvailable()) return true;
 
+        long now = SystemClock.elapsedRealtime();
         synchronized (ShizukuHelper.class) {
             if (isBinderAvailable()) return true;
-            if (binderWaitDone) return false;
-            binderWaitDone = true;
+            if (now - lastBinderWaitElapsedMs < BINDER_WAIT_COOLDOWN_MS) return false;
+            lastBinderWaitElapsedMs = now;
         }
 
         if (!isShizukuClientPresent(context)) {
