@@ -82,11 +82,11 @@ public class MainActivity extends AppCompatActivity {
 
     private boolean enData;
     private Button btnToggleData;
-    private EditText etDataX1, etDataY1, etDataDelay;
+    private EditText etDataX1, etDataY1, etDataX2, etDataY2, etDataDelay;
 
     private boolean enWifi;
     private Button btnToggleWifi;
-    private EditText etWifiX1, etWifiY1, etWifiDelay;
+    private EditText etWifiX1, etWifiY1, etWifiX2, etWifiY2, etWifiDelay;
 
     private boolean enBt;
     private Button btnToggleBt;
@@ -581,14 +581,21 @@ public class MainActivity extends AppCompatActivity {
         Button btnPick = createActionButton("Pick Data Tap", COLOR_BLUE);
         btnPick.setOnClickListener(v -> launchCoordinateCapture("data"));
         body.addView(btnPick);
+        Button btnPick2 = createActionButton("Pick Data Tap 2 (X2/Y2)", COLOR_BLUE);
+        btnPick2.setOnClickListener(v -> launchCoordinateCapture("data2"));
+        body.addView(btnPick2);
         body.addView(spacer(8));
 
-        etDataX1 = createInput("X", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
-        etDataY1 = createInput("Y", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        etDataX1 = createInput("X1", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        etDataY1 = createInput("Y1", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        etDataX2 = createInput("X2", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        etDataY2 = createInput("Y2", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
         setFloatText(etDataX1, prefs.getFloat("data_tap_x", -1f));
         setFloatText(etDataY1, prefs.getFloat("data_tap_y", -1f));
+        setFloatText(etDataX2, prefs.getFloat("data_tap_x2", -1f));
+        setFloatText(etDataY2, prefs.getFloat("data_tap_y2", -1f));
 
-        body.addView(twoInputRow("X", etDataX1, "Y", etDataY1));
+        body.addView(fourInputRow("X1", etDataX1, "Y1", etDataY1, "X2", etDataX2, "Y2", etDataY2));
         body.addView(spacer(8));
         body.addView(sectionLabel("Data Delay (ms)"));
         etDataDelay = createInput("Delay ms", InputType.TYPE_CLASS_NUMBER);
@@ -613,14 +620,21 @@ public class MainActivity extends AppCompatActivity {
         Button btnPick = createActionButton("Pick Wi-Fi Tap", COLOR_BLUE);
         btnPick.setOnClickListener(v -> launchCoordinateCapture("wifi"));
         body.addView(btnPick);
+        Button btnPick2 = createActionButton("Pick Wi-Fi Tap 2 (X2/Y2)", COLOR_BLUE);
+        btnPick2.setOnClickListener(v -> launchCoordinateCapture("wifi2"));
+        body.addView(btnPick2);
         body.addView(spacer(8));
 
-        etWifiX1 = createInput("X", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
-        etWifiY1 = createInput("Y", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        etWifiX1 = createInput("X1", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        etWifiY1 = createInput("Y1", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        etWifiX2 = createInput("X2", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        etWifiY2 = createInput("Y2", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
         setFloatText(etWifiX1, prefs.getFloat("tap_x", -1f));
         setFloatText(etWifiY1, prefs.getFloat("tap_y", -1f));
+        setFloatText(etWifiX2, prefs.getFloat("tap_x2", -1f));
+        setFloatText(etWifiY2, prefs.getFloat("tap_y2", -1f));
 
-        body.addView(twoInputRow("X", etWifiX1, "Y", etWifiY1));
+        body.addView(fourInputRow("X1", etWifiX1, "Y1", etWifiY1, "X2", etWifiX2, "Y2", etWifiY2));
         body.addView(spacer(8));
         body.addView(sectionLabel("Wi-Fi Delay (ms)"));
         etWifiDelay = createInput("Delay ms", InputType.TYPE_CLASS_NUMBER);
@@ -989,10 +1003,14 @@ public class MainActivity extends AppCompatActivity {
         editor.putBoolean("en_data", enData);
         editor.putFloat("data_tap_x", parseFloatSafe(etDataX1.getText().toString(), -1f));
         editor.putFloat("data_tap_y", parseFloatSafe(etDataY1.getText().toString(), -1f));
+        editor.putFloat("data_tap_x2", parseFloatSafe(etDataX2.getText().toString(), -1f));
+        editor.putFloat("data_tap_y2", parseFloatSafe(etDataY2.getText().toString(), -1f));
         editor.putLong("data_delay", parseLongSafe(etDataDelay.getText().toString(), -1L));
         editor.putBoolean("en_wifi", enWifi);
         editor.putFloat("tap_x", parseFloatSafe(etWifiX1.getText().toString(), -1f));
         editor.putFloat("tap_y", parseFloatSafe(etWifiY1.getText().toString(), -1f));
+        editor.putFloat("tap_x2", parseFloatSafe(etWifiX2.getText().toString(), -1f));
+        editor.putFloat("tap_y2", parseFloatSafe(etWifiY2.getText().toString(), -1f));
         editor.putLong("wifi_delay", parseLongSafe(etWifiDelay.getText().toString(), -1L));
         editor.putBoolean("en_bt", enBt);
         editor.putFloat("bt_tap_x", parseFloatSafe(etBtX1.getText().toString(), -1f));
@@ -1029,8 +1047,10 @@ public class MainActivity extends AppCompatActivity {
             float y = data.getFloatExtra(CoordinateCaptureActivity.EXTRA_CAPTURED_Y, 0f);
             switch (target) {
                 case "data": etDataX1.setText(formatFloat(x)); etDataY1.setText(formatFloat(y)); break;
+                case "data2": etDataX2.setText(formatFloat(x)); etDataY2.setText(formatFloat(y)); break;
                 case "bt": etBtX1.setText(formatFloat(x)); etBtY1.setText(formatFloat(y)); break;
                 case "loc": etLocX.setText(formatFloat(x)); etLocY.setText(formatFloat(y)); break;
+                case "wifi2": etWifiX2.setText(formatFloat(x)); etWifiY2.setText(formatFloat(y)); break;
                 case "wifi":
                 default: etWifiX1.setText(formatFloat(x)); etWifiY1.setText(formatFloat(y)); break;
             }
